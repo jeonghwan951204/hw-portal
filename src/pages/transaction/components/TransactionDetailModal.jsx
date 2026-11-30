@@ -15,6 +15,7 @@ import {
 } from "../constants";
 import { Badge, DirectionBadge, MappedName, OriginBadge, PaymentBadge, TransactionStatusBadge } from "./Badges";
 import Button from "../../../components/Button";
+import ConfirmModal from "../../../components/ConfirmModal";
 import Modal from "../../../components/Modal";
 import SettlementLinesModal, { SettlementTypeBadge } from "./SettlementLinesModal";
 import WeighingMappingModal from "./WeighingMappingModal";
@@ -431,12 +432,24 @@ export default function TransactionDetailModal({
   actualDeliveryWeightKg,
   actualDeliveryMissing,
   payment,
+  remove,
+  deleteConfirm,
   mappingModal,
   settlementModal,
   onRetry,
   onClose,
 }) {
   if (!open) return null;
+
+  // 거래 삭제 — 결제 완료 거래는 버튼을 막고 이유를 옆에 적는다
+  const deleteButton = remove?.visible && (
+    <div className="mr-auto flex min-w-0 items-center gap-2">
+      <Button variant="dangerOutline" onClick={remove.onDelete} disabled={!remove.enabled}>
+        {remove.deleting ? "삭제 중..." : "거래 삭제"}
+      </Button>
+      {remove.blockedReason && <p className="hidden text-xs text-slate-400 sm:block">{remove.blockedReason}</p>}
+    </div>
+  );
 
   const footer = (
     <Button variant="secondary" onClick={onClose}>
@@ -463,7 +476,17 @@ export default function TransactionDetailModal({
 
   return (
     <>
-      <Modal size="xl" title={`거래 #${detail.transactionId}`} onClose={onClose} footer={footer}>
+      <Modal
+        size="xl"
+        title={`거래 #${detail.transactionId}`}
+        onClose={onClose}
+        footer={
+          <>
+            {deleteButton}
+            {footer}
+          </>
+        }
+      >
         <section className="space-y-4 rounded-xl border border-slate-200 p-4">
           <div className="flex flex-wrap items-center gap-1.5">
             <OriginBadge origin={detail.transactionOrigin} />
@@ -517,6 +540,7 @@ export default function TransactionDetailModal({
       {/* 상세 모달 위에 겹쳐 뜨도록 뒤에 렌더링한다 */}
       <WeighingMappingModal {...mappingModal} />
       <SettlementLinesModal {...settlementModal} />
+      <ConfirmModal {...deleteConfirm} />
     </>
   );
 }

@@ -210,3 +210,9 @@ export const formatSettlementDiff = (diffKg, diffPercent) => {
 // 차이 색 — 차이가 없으면 회색, 실중량보다 적으면 주황, 많으면 빨강
 export const settlementDiffToneOf = (diffKg) =>
   diffKg == null || diffKg === 0 ? "text-slate-500" : diffKg > 0 ? "text-red-600" : "text-amber-600";
+
+// 거래 삭제 응답 { transactionId, releasedWeighingRecordCount } → 완료 안내 문구
+export const deletedMessageOf = ({ transactionId, releasedWeighingRecordCount }) =>
+  `거래 #${transactionId}을(를) 삭제했습니다.${
+    releasedWeighingRecordCount > 0 ? ` 계근 ${releasedWeighingRecordCount}건이 미배정 계근으로 돌아갔습니다.` : ""
+  }`;

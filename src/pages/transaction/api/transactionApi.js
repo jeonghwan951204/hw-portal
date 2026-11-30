@@ -133,6 +133,12 @@ export const mapWeighingRecord = (weighingRecordId, body) =>
 // 결제정보 수정 { paymentStatus, paymentAmount, version } — PAID 저장 시 서버에서 마감 처리
 export const updateTransactionPayment = (transactionId, body) => send(`${BASE}/${transactionId}/payment`, "PATCH", body);
 
+// 결제 완료 전(OPEN) 거래 삭제 { version, reason } → { transactionId, releasedWeighingRecordCount }
+// 거래·합쳐진 거래·이력까지 완전히 지워지고 되돌릴 수 없다. 계근 거래의 계근은 미배정으로 돌아가며
+// 적용 단가·실제출고량·정산 줄(반품 줄 포함)은 지워진다. 수기 거래는 품목도 함께 지워진다.
+// 결제 완료·합쳐진 거래는 WEIGHING_TRANSACTION_STATE_CONFLICT, version 불일치는 WEIGHING_TRANSACTION_CONFLICT
+export const deleteTransaction = (transactionId, body) => send(`${BASE}/${transactionId}`, "DELETE", body);
+
 // 여러 진행 중 거래 합치기 { targetTransactionId, targetVersion, sources[], allowCounterpartyMismatch, reason } → 대상 거래 상세
 export const mergeTransactions = (body) => send(`${BASE}/merge`, "POST", body);
 

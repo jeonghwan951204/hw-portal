@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useCompanySearch } from "../../contract/hooks/useCompanySearch";
+import { useConfirm } from "../../../hooks/useConfirm";
 import {
+  deleteTransaction,
   fetchTransactionDetail,
   updateManualItem,
   updateTransactionHeader,
@@ -12,6 +14,7 @@ import {
   displayAmountOf,
   MANUAL_TRADE_DIRECTION_OPTIONS,
   diffPercentOf,
+  isReturnLine,
   settlementSummaryOf,
   PAYMENT_STATUS_LABELS,
   TRADE_DIRECTION_LABELS,
@@ -50,8 +53,9 @@ const saveRow = (transaction, row, draft, version) => {
   });
 };
 
-// 거래 상세 모달 — 상세 조회, 항목 단가·실제출고량 수정, 결제정보 저장. 저장되면 onChanged 로 목록 갱신을 알린다.
-export function useTransactionDetailModal(transactionId, onChanged) {
+// 거래 상세 모달 — 상세 조회, 항목 단가·실제출고량 수정, 결제정보 저장, 거래 삭제. 저장되면 onChanged 로 목록 갱신을 알린다.
+// 삭제되면 onDeleted(삭제 응답)를 부른다 — 호출한 화면이 모달을 닫고 목록을 다시 받는다.
+export function useTransactionDetailModal(transactionId, onChanged, onDeleted) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -65,6 +69,8 @@ export function useTransactionDetailModal(transactionId, onChanged) {
   // 거래 헤더 수정 — 편집 중일 때만 { companyId, counterpartyName, tradeDirection, transactionDate } (null=편집 안 함)
   const [headerDraft, setHeaderDraft] = useState(null);
   const [headerSaving, setHeaderSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const { confirm, confirmModal: deleteConfirm } = useConfirm();
   // 버전 충돌 후 다시 불러와도 안내가 남도록 거래 ID 와 함께 보관한다(다른 거래를 열면 보이지 않음)
   const [headerErrorState, setHeaderErrorState] = useState(null);
   const setHeaderError = (message) => setHeaderErrorState(message ? { transactionId, message } : null);
@@ -322,6 +328,51 @@ export function useTransactionDetailModal(transactionId, onChanged) {
     }
   };
 
+  // 거래 삭제 — 결제 완료 전 거래만. 되돌릴 수 없으므로 영향(미배정 복귀, 입력값·반품 삭제)을 확인받는다
+  const removeTransaction = async () => {
+    if (dirtyRows.length > 0) {
+      setHeaderError("저장하지 않은 항목 변경이 있습니다. 저장하거나 되돌린 뒤 삭제하세요.");
+      return;
+    }
+    const hasReturn = rows.some((row) => row.settlementLines.some(isReturnLine));
+    const message = isWeighing
+      ? [
+          rows.length > 0
+            ? `포함된 계근 ${rows.length}건은 미배정 계근으로 돌아가 거래 등록 화면에서 다시 묶을 수 있습니다.`
+            : "포함된 계근이 없는 빈 거래입니다.",
+          rows.length > 0 ? "거래에서 입력한 적용 단가·실제출고량·품목 나누기는 지워집니다." : null,
+          hasReturn ? "반품 줄도 지워져 그만큼 재고에서 다시 빠집니다." : null,
+          "거래 변경 이력도 함께 지워지며 되돌릴 수 없습니다.",
+        ]
+      : [`수기 품목 ${rows.length}건이 함께 지워지며 되돌릴 수 없습니다.`];
+    const ok = await confirm({
+      title: `거래 #${current.transactionId} 삭제`,
+      message: message.filter(Boolean).join("\n"),
+      confirmLabel: "삭제",
+      cancelLabel: "취소",
+      danger: true,
+    });
+    if (!ok) return;
+    setDeleting(true);
+    setHeaderError("");
+    try {
+      const result = await deleteTransaction(current.transactionId, { version: current.version });
+      onChanged?.();
+      onDeleted?.(result);
+    } catch (deleteError) {
+      if (deleteError.code === VERSION_CONFLICT_CODE) {
+        setHeaderError("다른 작업자가 먼저 수정했습니다. 최신 내용을 다시 불러왔으니 확인 후 다시 삭제하세요.");
+        setReloadKey((key) => key + 1);
+      } else {
+        // 결제 완료·합쳐진 거래(409 STATE_CONFLICT), 이미 삭제된 거래(404)는 서버 메시지를 그대로 보여준다
+        setHeaderError(deleteError.message || "거래를 삭제하지 못했습니다.");
+      }
+      onChanged?.();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return {
     open: transactionId != null,
     loading: loading || (transactionId != null && !current && !error),
@@ -414,6 +465,15 @@ export function useTransactionDetailModal(transactionId, onChanged) {
         }),
       onSave: savePayment,
     },
+    // 거래 삭제 — 결제 완료 전 진행 중 거래만. 결제 완료 거래는 버튼을 막고 안내한다
+    remove: {
+      visible: Boolean(current) && current.transactionStatus !== "MERGED",
+      enabled: editable && !deleting && headerDraft == null,
+      blockedReason: editable ? null : "결제 완료된 거래는 삭제할 수 없습니다. 결제상태를 되돌린 뒤 삭제하세요.",
+      deleting,
+      onDelete: removeTransaction,
+    },
+    deleteConfirm,
     mappingModal,
     settlementModal,
     onRetry: () => setReloadKey((key) => key + 1),

@@ -10,6 +10,7 @@ import {
   VERSION_CONFLICT_CODE,
 } from "../api/transactionApi";
 import {
+  deletedMessageOf,
   getLocalDateString,
   OWNER_COMPANY_OPTIONS,
   RECORD_TRADE_DIRECTION_OPTIONS,
@@ -113,7 +114,13 @@ export function useWeighingRegister() {
   // 이 화면에서 이번에 등록한 거래 요약(최신순) — 누르면 상세 모달을 연다
   const [registered, setRegistered] = useState([]);
   const [detailId, setDetailId] = useState(null);
-  const detailModal = useTransactionDetailModal(detailId);
+  // 삭제되면 모달을 닫고, 이번에 등록한 거래 목록에서 빼고, 미배정으로 돌아온 계근을 보도록 목록을 다시 받는다
+  const detailModal = useTransactionDetailModal(detailId, null, (result) => {
+    setDetailId(null);
+    setRegistered((current) => current.filter((item) => item.transactionId !== result.transactionId));
+    setRetryCount((current) => current + 1);
+    showToast("success", deletedMessageOf(result));
+  });
   // 행 안에서 바로 하는 수동 매핑 — 한 번에 한 칸만 편집한다 { id: weighingRecordId, field: "company" | "item" }
   const [inlineEdit, setInlineEdit] = useState(null);
   const [mappingSavingId, setMappingSavingId] = useState(null);

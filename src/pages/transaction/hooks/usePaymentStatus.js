@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { useToast } from "../../contract/hooks/useToast";
 import { createTradePlan, deleteTradePlan, fetchPaymentStatus, fetchTradePlans, updateTradePlan } from "../api/transactionApi";
+import { deletedMessageOf } from "../constants";
 import { useTransactionDetailModal } from "./useTransactionDetailModal";
 
 function useStatusData(fetchData, ownerCompany, revision) {
@@ -40,7 +41,10 @@ export function usePaymentStatus() {
   const refresh = () => setRevision((current) => current + 1);
   const payments = useStatusData(fetchPaymentStatus, ownerCompany, revision);
   const plans = useStatusData(fetchTradePlans, ownerCompany, revision);
-  const detailModal = useTransactionDetailModal(detailId, refresh);
+  const detailModal = useTransactionDetailModal(detailId, refresh, (result) => {
+    setDetailId(null);
+    showToast("success", deletedMessageOf(result));
+  });
 
   const submitPlan = async (event) => {
     if (!planEditor || planBusy) return;

@@ -8,6 +8,7 @@ import { useMergeItemWeights } from "./useMergeItemWeights";
 import { useRememberedState } from "./useRememberedState";
 import { useTransactionDetailModal } from "./useTransactionDetailModal";
 import {
+  deletedMessageOf,
   getLocalDateString,
   OWNER_COMPANY_OPTIONS,
   PAYMENT_STATUS_OPTIONS,
@@ -88,7 +89,20 @@ export function useTransactionList() {
   // 상세 모달에 띄울 거래 ID — 결제정보가 저장되면 목록을 새로 받는다
   // 거래 등록 화면에서 넘어오면(location.state.openTransactionId) 새 거래의 상세를 바로 연다
   const [detailId, setDetailId] = useState(() => location.state?.openTransactionId ?? null);
-  const detailModal = useTransactionDetailModal(detailId, () => setRetryCount((current) => current + 1));
+  // 삭제되면 모달을 닫고, 합치기 선택에 남아 있던 그 거래도 뺀다
+  const detailModal = useTransactionDetailModal(
+    detailId,
+    () => setRetryCount((current) => current + 1),
+    (result) => {
+      setDetailId(null);
+      setSelected((current) => {
+        const next = { ...current };
+        delete next[result.transactionId];
+        return next;
+      });
+      showToast("success", deletedMessageOf(result));
+    }
+  );
   const companySearch = useCompanySearch();
 
   useEffect(() => {
