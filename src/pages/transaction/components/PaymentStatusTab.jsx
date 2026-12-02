@@ -11,13 +11,16 @@ import {
   PAYMENT_STATUS_LABELS,
 } from "../constants";
 import { usePaymentStatus } from "../hooks/usePaymentStatus";
+import { IMAGE_TABLE_KEYS } from "../utils/paymentStatusImage";
 import TradePlanFormModal from "./TradePlanFormModal";
 import TransactionDetailModal from "./TransactionDetailModal";
 
 const CELL = "truncate border-r border-slate-200/60 px-0.5 py-px align-middle first:pl-1 last:border-r-0 last:pr-1";
 const DIRECTIONS = [
-  { key: "PURCHASE", planTitle: "매입 잔량", planLabel: "매입 예정", paymentTitle: "결제해줄 업체", amountBasis: "공급가 + 세액 · 부가세 결제 건은 공급가만" },
-  { key: "SALE", planTitle: "매출 잔량", planLabel: "매출 예정", paymentTitle: "결제받을 업체", amountBasis: "공급가" },
+  { key: "PURCHASE", planImageKey: IMAGE_TABLE_KEYS.PURCHASE_PLAN, paymentImageKey: IMAGE_TABLE_KEYS.PURCHASE_PAYMENT,
+    planTitle: "매입 잔량", planLabel: "매입 예정", paymentTitle: "결제해줄 업체", amountBasis: "공급가 + 세액 · 부가세 결제 건은 공급가만" },
+  { key: "SALE", planImageKey: IMAGE_TABLE_KEYS.SALE_PLAN, paymentImageKey: IMAGE_TABLE_KEYS.SALE_PAYMENT,
+    planTitle: "매출 잔량", planLabel: "매출 예정", paymentTitle: "결제받을 업체", amountBasis: "공급가" },
 ];
 const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "medium",
@@ -25,7 +28,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
 });
 
-function StatusTable({ title, description, result, hasRows, columns, isPayment, children, footer }) {
+function StatusTable({ title, description, result, hasRows, columns, isPayment, imageChecked, onImageToggle, children, footer }) {
   const message = !result
     ? "불러오는 중입니다."
     : result.failed
@@ -34,7 +37,15 @@ function StatusTable({ title, description, result, hasRows, columns, isPayment, 
   return (
     <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-2.5 py-1.5">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <input
+            type="checkbox"
+            checked={imageChecked}
+            onChange={onImageToggle}
+            className="h-3.5 w-3.5 cursor-pointer accent-blue-600"
+            aria-label={`${title} 표를 이미지에 넣기`}
+            title="체크한 표만 이미지로 복사합니다. 체크한 표가 없으면 전체 표를 복사합니다."
+          />
           <h2 className="text-[13px] font-bold text-slate-900">{title}</h2>
           <p className="text-[11px] text-slate-500">{description}</p>
         </div>
@@ -85,7 +96,7 @@ const PAYMENT_COLUMNS = [
   { label: "총금액", className: "w-[5.75rem] text-right sm:w-[6.75rem]" },
 ];
 
-function PlanTable({ direction, result, onOpenPlan }) {
+function PlanTable({ direction, imageCopy, result, onOpenPlan }) {
   const rows = result?.rows?.filter((row) => row.tradeDirection === direction.key) ?? [];
   return (
     <StatusTable
@@ -94,6 +105,8 @@ function PlanTable({ direction, result, onOpenPlan }) {
       result={result}
       hasRows={rows.length > 0}
       columns={PLAN_COLUMNS}
+      imageChecked={imageCopy.selectedKeys.includes(direction.planImageKey)}
+      onImageToggle={() => imageCopy.onToggleTable(direction.planImageKey)}
     >
       {rows.map((row) => {
         const counterparty = [
@@ -144,7 +157,7 @@ function PaymentTotals({ totals }) {
   );
 }
 
-function PaymentTable({ direction, result, onOpenDetail }) {
+function PaymentTable({ direction, imageCopy, result, onOpenDetail }) {
   const rows = result?.rows?.filter((row) => row.tradeDirection === direction.key) ?? [];
   const totals = result?.totals?.filter((total) => total.tradeDirection === direction.key) ?? [];
   return (
@@ -155,6 +168,8 @@ function PaymentTable({ direction, result, onOpenDetail }) {
       hasRows={rows.length > 0}
       columns={PAYMENT_COLUMNS}
       isPayment
+      imageChecked={imageCopy.selectedKeys.includes(direction.paymentImageKey)}
+      onImageToggle={() => imageCopy.onToggleTable(direction.paymentImageKey)}
       footer={<PaymentTotals totals={totals} />}
     >
       {rows.map((row, index) => {
@@ -228,12 +243,14 @@ export default function PaymentStatusTab() {
           </Button>
         ))}
         <Button variant="outline" size="sm" className="ml-auto" onClick={imageCopy.onCopy} disabled={imageCopy.disabled}>
-          {imageCopy.copying ? "이미지 만드는 중…" : "이미지 복사"}
+          {imageCopy.copying
+            ? "이미지 만드는 중…"
+            : `이미지 복사${imageCopy.selectedKeys.length > 0 ? ` (${imageCopy.selectedKeys.length}개 표)` : ""}`}
         </Button>
       </div>
 
       <div className="grid items-start gap-2 xl:grid-cols-2">
-        {DIRECTIONS.map((direction) => <PlanTable key={direction.key} direction={direction} result={plans} onOpenPlan={onOpenPlan} />)}
+        {DIRECTIONS.map((direction) => <PlanTable key={direction.key} direction={direction} imageCopy={imageCopy} result={plans} onOpenPlan={onOpenPlan} />)}
       </div>
       {unclassifiedCount > 0 && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
@@ -241,7 +258,7 @@ export default function PaymentStatusTab() {
         </p>
       )}
       <div className="grid items-start gap-2 min-[1680px]:grid-cols-2">
-        {DIRECTIONS.map((direction) => <PaymentTable key={direction.key} direction={direction} result={payments} onOpenDetail={onOpenDetail} />)}
+        {DIRECTIONS.map((direction) => <PaymentTable key={direction.key} direction={direction} imageCopy={imageCopy} result={payments} onOpenDetail={onOpenDetail} />)}
       </div>
       <TransactionDetailModal {...detailModal} />
       <TradePlanFormModal {...planModal} />

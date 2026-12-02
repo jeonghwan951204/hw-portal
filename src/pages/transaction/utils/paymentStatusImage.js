@@ -207,26 +207,45 @@ function drawTable(context, table, x, y) {
   }
 }
 
-/** 결제 현황과 예정 내역을 엑셀 보고 양식의 PNG Blob으로 만든다. */
-export async function renderPaymentStatusImage({ payments, plans }) {
+/** 이미지에 넣을 수 있는 표. 화면의 체크박스와 이미지 배치(2×2)가 이 키를 쓴다. */
+export const IMAGE_TABLE_KEYS = {
+  PURCHASE_PLAN: "PURCHASE_PLAN",
+  SALE_PLAN: "SALE_PLAN",
+  PURCHASE_PAYMENT: "PURCHASE_PAYMENT",
+  SALE_PAYMENT: "SALE_PAYMENT",
+};
+
+const GRID = [
+  [IMAGE_TABLE_KEYS.PURCHASE_PLAN, IMAGE_TABLE_KEYS.SALE_PLAN],
+  [IMAGE_TABLE_KEYS.PURCHASE_PAYMENT, IMAGE_TABLE_KEYS.SALE_PAYMENT],
+];
+
+/**
+ * 결제 현황과 예정 내역을 엑셀 보고 양식의 PNG Blob으로 만든다.
+ * selectedKeys가 비어 있으면 네 표를 모두 그리고, 있으면 고른 표만 원래 자리 순서대로 그린다.
+ */
+export async function renderPaymentStatusImage({ payments, plans, selectedKeys = [] }) {
   await document.fonts?.ready;
   const time = formatTitleTime(payments.loadedAt ?? new Date());
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   const planRows = plans?.rows ?? [];
-  const [purchasePlan, salePlan, purchasePayment, salePayment] = [
-    planTable("PURCHASE", planRows, time),
-    planTable("SALE", planRows, time),
-    paymentTable("PURCHASE", payments, time),
-    paymentTable("SALE", payments, time),
-  ].map((table) => layoutTable(context, table));
-
-  const leftWidth = Math.max(purchasePlan.width, purchasePayment.width);
-  const rightWidth = Math.max(salePlan.width, salePayment.width);
-  const topHeight = Math.max(purchasePlan.height, salePlan.height);
-  const bottomHeight = Math.max(purchasePayment.height, salePayment.height);
-  const width = MARGIN * 2 + leftWidth + COLUMN_GAP + rightWidth;
-  const height = MARGIN * 2 + topHeight + ROW_GAP + bottomHeight;
+  const builders = {
+    [IMAGE_TABLE_KEYS.PURCHASE_PLAN]: () => planTable("PURCHASE", planRows, time),
+    [IMAGE_TABLE_KEYS.SALE_PLAN]: () => planTable("SALE", planRows, time),
+    [IMAGE_TABLE_KEYS.PURCHASE_PAYMENT]: () => paymentTable("PURCHASE", payments, time),
+    [IMAGE_TABLE_KEYS.SALE_PAYMENT]: () => paymentTable("SALE", payments, time),
+  };
+  const selected = new Set(selectedKeys.length > 0 ? selectedKeys : Object.values(IMAGE_TABLE_KEYS));
+  // 고른 표가 없는 행·열은 빼고 나머지를 붙여서 배치한다.
+  const grid = GRID
+    .map((row) => row.map((key) => (selected.has(key) ? layoutTable(context, builders[key]()) : null)))
+    .filter((row) => row.some(Boolean));
+  const columnIndexes = [0, 1].filter((column) => grid.some((row) => row[column]));
+  const columnWidths = columnIndexes.map((column) => Math.max(...grid.map((row) => row[column]?.width ?? 0)));
+  const rowHeights = grid.map((row) => Math.max(...row.map((table) => table?.height ?? 0)));
+  const width = MARGIN * 2 + columnWidths.reduce((sum, value) => sum + value, 0) + COLUMN_GAP * (columnWidths.length - 1);
+  const height = MARGIN * 2 + rowHeights.reduce((sum, value) => sum + value, 0) + ROW_GAP * (rowHeights.length - 1);
 
   canvas.width = width * SCALE;
   canvas.height = height * SCALE;
@@ -234,12 +253,15 @@ export async function renderPaymentStatusImage({ payments, plans }) {
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, width, height);
 
-  const rightX = MARGIN + leftWidth + COLUMN_GAP;
-  const bottomY = MARGIN + topHeight + ROW_GAP;
-  drawTable(context, purchasePlan, MARGIN, MARGIN);
-  drawTable(context, salePlan, rightX, MARGIN);
-  drawTable(context, purchasePayment, MARGIN, bottomY);
-  drawTable(context, salePayment, rightX, bottomY);
+  let y = MARGIN;
+  grid.forEach((row, rowIndex) => {
+    let x = MARGIN;
+    columnIndexes.forEach((column, index) => {
+      if (row[column]) drawTable(context, row[column], x, y);
+      x += columnWidths[index] + COLUMN_GAP;
+    });
+    y += rowHeights[rowIndex] + ROW_GAP;
+  });
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("이미지를 만들지 못했습니다."))), "image/png");

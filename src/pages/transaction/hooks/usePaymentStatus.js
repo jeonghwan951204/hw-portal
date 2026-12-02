@@ -37,6 +37,8 @@ export function usePaymentStatus() {
   const [deletingPlan, setDeletingPlan] = useState(false);
   const [planError, setPlanError] = useState("");
   const [copyingImage, setCopyingImage] = useState(false);
+  // 이미지에 넣을 표. 비어 있으면 네 표를 모두 넣는다.
+  const [imageTableKeys, setImageTableKeys] = useState([]);
   const { confirm, confirmModal: deletePlanConfirm } = useConfirm();
   const { toast, showToast } = useToast();
   const planBusy = savingPlan || deletingPlan || deletePlanConfirm.open;
@@ -109,7 +111,11 @@ export function usePaymentStatus() {
     if (!payments?.rows || payments.failed || copyingImage) return;
     setCopyingImage(true);
     try {
-      const blob = await renderPaymentStatusImage({ payments, plans: plans?.failed ? null : plans });
+      const blob = await renderPaymentStatusImage({
+        payments,
+        plans: plans?.failed ? null : plans,
+        selectedKeys: imageTableKeys,
+      });
       try {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
         showToast("success", "결제 현황 이미지를 복사했습니다.");
@@ -122,6 +128,8 @@ export function usePaymentStatus() {
         URL.revokeObjectURL(url);
         showToast("success", "이 브라우저에서는 복사할 수 없어 이미지 파일로 내려받았습니다.");
       }
+      // 복사(또는 내려받기)가 끝나면 다음 복사를 위해 표 선택을 비운다.
+      setImageTableKeys([]);
     } catch {
       showToast("error", "결제 현황 이미지를 만들지 못했습니다.");
     } finally {
@@ -142,6 +150,10 @@ export function usePaymentStatus() {
       disabled: !payments?.rows || payments.failed || copyingImage,
       copying: copyingImage,
       onCopy: copyImage,
+      selectedKeys: imageTableKeys,
+      onToggleTable: (key) => setImageTableKeys((current) =>
+        current.includes(key) ? current.filter((selected) => selected !== key) : [...current, key]
+      ),
     },
     onOpenDetail: setDetailId,
     detailModal: { ...detailModal, onClose: () => setDetailId(null) },
