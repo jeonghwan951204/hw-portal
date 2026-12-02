@@ -148,7 +148,7 @@ function PaymentTotals({ totals }) {
         <div key={ownerCompany} className="flex flex-wrap items-baseline justify-between gap-x-3">
           <dt className="font-semibold text-slate-700">{ownerCompanyLabelOf(ownerCompany)} 합계</dt>
           <dd className="text-right font-bold tabular-nums text-slate-900" title={totalAmount == null ? undefined : formatMoney(totalAmount)}>
-            {totalAmountText ?? "산정 전"}
+            {totalAmountText}
             {missingAmountCount > 0 && <span className="ml-2 font-normal text-amber-800">금액 미산정 건 제외</span>}
           </dd>
         </div>
@@ -179,11 +179,11 @@ function PaymentTable({ direction, imageCopy, result, onOpenDetail }) {
         // 결제받을 업체(매출)는 차량이 여러 대면 대수로 줄여 보여 준다.
         const vehicleLabel = direction.key === "SALE" && row.vehicleCount > 1 ? `${row.vehicleCount}대` : vehicleNumbers;
         const items = row.items.map(({ itemName, unitPrice }) =>
-          `${itemName} ${unitPrice == null ? "미입력" : formatNumber(unitPrice, 4)}`
+          unitPrice == null ? itemName : `${itemName} ${formatNumber(unitPrice, 4)}`
         ).join(" · ");
-        const amount = row.totalAmount == null ? "산정 전" : formatMoney(row.totalAmount);
+        const amount = row.totalAmount == null ? "" : formatMoney(row.totalAmount);
         const suffix = direction.key === "PURCHASE" && row.paymentStatus === "VAT_PAID" ? " (변제)" : "";
-        const amountDetails = [`${amount}${suffix}`, PAYMENT_STATUS_LABELS[row.paymentStatus]]
+        const amountDetails = [amount && `${amount}${suffix}`, PAYMENT_STATUS_LABELS[row.paymentStatus]]
           .filter(Boolean).join(" · ");
 
         return (
@@ -212,7 +212,7 @@ function PaymentTable({ direction, imageCopy, result, onOpenDetail }) {
               <td className={CELL} title={items}>{items || "—"}</td>
               <td className={CELL}>{ownerCompanyLabelOf(row.ownerCompany)}</td>
               <td className={`${CELL} text-right font-semibold tabular-nums text-slate-900`} title={amountDetails}>
-                {`${row.totalAmountText ?? amount}${suffix}`}
+                {row.totalAmount == null ? "" : `${row.totalAmountText ?? amount}${suffix}`}
               </td>
             </tr>
           </Fragment>

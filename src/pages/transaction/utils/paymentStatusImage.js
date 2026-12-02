@@ -33,7 +33,7 @@ const shortDate = (isoDate) => {
 const lastDigits = (vehicleNumbers) => vehicleNumbers.map((number) => number.trim().slice(-4)).join(", ");
 
 const itemsText = (items) =>
-  items.map(({ itemName, unitPrice }) => `${itemName} ${unitPrice == null ? "미입력" : formatNumber(unitPrice, 4)}`).join(" ");
+  items.map(({ itemName, unitPrice }) => (unitPrice == null ? itemName : `${itemName} ${formatNumber(unitPrice, 4)}`)).join(" ");
 
 function planTable(direction, rows, time) {
   const isPurchase = direction === "PURCHASE";
@@ -63,13 +63,14 @@ function withOwnerGaps(rows, toCells) {
 
 function amountText(row, isPurchase) {
   const suffix = isPurchase && row.paymentStatus === "VAT_PAID" ? " (변제)" : "";
-  return `${row.totalAmountText ?? "산정 전"}${suffix}(${ownerCompanyLabelOf(row.ownerCompany)})`;
+  const amount = row.totalAmountText ? `${row.totalAmountText}${suffix}` : "";
+  return `${amount}(${ownerCompanyLabelOf(row.ownerCompany)})`;
 }
 
 function totalLines(totals) {
   return totals.map(({ ownerCompany, totalAmountText, missingAmountCount }) => {
-    const missing = missingAmountCount > 0 ? ` + 미산정 ${missingAmountCount}건` : "";
-    return `${ownerCompanyLabelOf(ownerCompany)}: ${totalAmountText ?? "산정 전"}${missing}`;
+    const missing = missingAmountCount > 0 ? `미산정 ${missingAmountCount}건` : "";
+    return `${ownerCompanyLabelOf(ownerCompany)}: ${[totalAmountText, missing].filter(Boolean).join(" + ")}`;
   });
 }
 
@@ -92,7 +93,7 @@ function paymentTable(direction, payments, time) {
       headers: [title, "품목 단가", amountHeader],
       minWidths: [170, 260, 130],
       rows: withOwnerGaps(rows, (row) => [
-        [shortDate(row.transactionDate), row.counterpartyName || "거래처 미입력", lastDigits(row.vehicleNumbers)].filter(Boolean).join(" "),
+        [shortDate(row.transactionDate), row.counterpartyName, lastDigits(row.vehicleNumbers)].filter(Boolean).join(" "),
         itemsText(row.items),
         amountText(row, true),
       ]),
@@ -103,12 +104,15 @@ function paymentTable(direction, payments, time) {
     headers: [title, "수량", "단가", amountHeader],
     minWidths: [150, 64, 200, 130],
     rows: withOwnerGaps(rows, (row) => {
-      // 차량이 여러 대면 수량 칸에 대수를, 한 대면 거래처 옆에 차량번호를 적는다.
+      // 수량은 톤 단위 정수(반올림)로 적고 0톤이면 비운다.
+      // 차량이 여러 대면 대수를 앞에 붙이고(6대(120톤)), 한 대면 거래처 옆에 차량번호를 적는다.
       const multiple = row.vehicleCount > 1;
+      const tonValue = Math.round(Number(row.totalWeightKg ?? 0) / 1000);
+      const tons = tonValue > 0 ? `${formatNumber(tonValue)}톤` : "";
       return [
-        [shortDate(row.transactionDate), row.counterpartyName || "거래처 미입력", !multiple && lastDigits(row.vehicleNumbers)]
+        [shortDate(row.transactionDate), row.counterpartyName, !multiple && lastDigits(row.vehicleNumbers)]
           .filter(Boolean).join(" "),
-        multiple ? `${row.vehicleCount}대` : "",
+        multiple ? `${row.vehicleCount}대${tons && `(${tons})`}` : tons,
         itemsText(row.items),
         amountText(row, false),
       ];
