@@ -3,6 +3,7 @@ import { useConfirm } from "../../../hooks/useConfirm";
 import { useToast } from "../../contract/hooks/useToast";
 import { createTradePlan, deleteTradePlan, fetchPaymentStatus, fetchTradePlans, updateTradePlan } from "../api/transactionApi";
 import { deletedMessageOf } from "../constants";
+import { renderPaymentStatusImage } from "../utils/paymentStatusImage";
 import { useTransactionDetailModal } from "./useTransactionDetailModal";
 
 function useStatusData(fetchData, ownerCompany, revision) {
@@ -35,6 +36,7 @@ export function usePaymentStatus() {
   const [savingPlan, setSavingPlan] = useState(false);
   const [deletingPlan, setDeletingPlan] = useState(false);
   const [planError, setPlanError] = useState("");
+  const [copyingImage, setCopyingImage] = useState(false);
   const { confirm, confirmModal: deletePlanConfirm } = useConfirm();
   const { toast, showToast } = useToast();
   const planBusy = savingPlan || deletingPlan || deletePlanConfirm.open;
@@ -102,6 +104,31 @@ export function usePaymentStatus() {
     }
   };
 
+  // 클립보드에 이미지를 쓸 수 없는 환경(HTTP 접속, 미지원 브라우저)에서는 PNG 파일로 내려받는다.
+  const copyImage = async () => {
+    if (!payments?.rows || payments.failed || copyingImage) return;
+    setCopyingImage(true);
+    try {
+      const blob = await renderPaymentStatusImage({ payments, plans: plans?.failed ? null : plans });
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        showToast("success", "결제 현황 이미지를 복사했습니다.");
+      } catch {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `결제현황_${new Date().toISOString().slice(0, 10)}.png`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast("success", "이 브라우저에서는 복사할 수 없어 이미지 파일로 내려받았습니다.");
+      }
+    } catch {
+      showToast("error", "결제 현황 이미지를 만들지 못했습니다.");
+    } finally {
+      setCopyingImage(false);
+    }
+  };
+
   return {
     payments,
     plans,
@@ -111,6 +138,11 @@ export function usePaymentStatus() {
       refresh();
     },
     onRefresh: refresh,
+    imageCopy: {
+      disabled: !payments?.rows || payments.failed || copyingImage,
+      copying: copyingImage,
+      onCopy: copyImage,
+    },
     onOpenDetail: setDetailId,
     detailModal: { ...detailModal, onClose: () => setDetailId(null) },
     onOpenPlan: (direction, plan = null) => {

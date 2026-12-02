@@ -161,6 +161,8 @@ function PaymentTable({ direction, result, onOpenDetail }) {
         const startsOwnerGroup = index > 0 && rows[index - 1].ownerCompany !== row.ownerCompany;
         const counterparty = row.counterpartyName || "거래처 미입력";
         const vehicleNumbers = row.vehicleNumbers.map((number) => number.trim().slice(-4)).join(", ");
+        // 결제받을 업체(매출)는 차량이 여러 대면 대수로 줄여 보여 준다.
+        const vehicleLabel = direction.key === "SALE" && row.vehicleCount > 1 ? `${row.vehicleCount}대` : vehicleNumbers;
         const items = row.items.map(({ itemName, unitPrice }) =>
           `${itemName} ${unitPrice == null ? "미입력" : formatNumber(unitPrice, 4)}`
         ).join(" · ");
@@ -191,7 +193,7 @@ function PaymentTable({ direction, result, onOpenDetail }) {
                   {counterparty}
                 </button>
               </td>
-              <td className={`${CELL} tabular-nums`} title={vehicleNumbers}>{vehicleNumbers || "—"}</td>
+              <td className={`${CELL} tabular-nums`} title={vehicleNumbers}>{vehicleLabel || "—"}</td>
               <td className={CELL} title={items}>{items || "—"}</td>
               <td className={CELL}>{ownerCompanyLabelOf(row.ownerCompany)}</td>
               <td className={`${CELL} text-right font-semibold tabular-nums text-slate-900`} title={amountDetails}>
@@ -207,7 +209,7 @@ function PaymentTable({ direction, result, onOpenDetail }) {
 
 export default function PaymentStatusTab() {
   const { payments, plans, ownerCompany, onOwnerCompanyChange, onRefresh, onOpenDetail, detailModal,
-    onOpenPlan, planModal, deletePlanConfirm, toast } = usePaymentStatus();
+    onOpenPlan, planModal, deletePlanConfirm, toast, imageCopy } = usePaymentStatus();
   const unclassifiedCount = payments?.rows?.filter((row) => row.tradeDirection !== "PURCHASE" && row.tradeDirection !== "SALE").length ?? 0;
 
   return (
@@ -225,6 +227,9 @@ export default function PaymentStatusTab() {
             {direction.planLabel} 등록
           </Button>
         ))}
+        <Button variant="outline" size="sm" className="ml-auto" onClick={imageCopy.onCopy} disabled={imageCopy.disabled}>
+          {imageCopy.copying ? "이미지 만드는 중…" : "이미지 복사"}
+        </Button>
       </div>
 
       <div className="grid items-start gap-2 xl:grid-cols-2">
