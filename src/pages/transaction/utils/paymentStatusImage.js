@@ -1,5 +1,5 @@
 // 결제 현황 탭을 엑셀 보고 양식(매입·매출 잔량, 결제해줄·결제받을 업체 표)의 PNG 이미지로 그린다.
-import { formatNumber, ownerCompanyLabelOf } from "../constants";
+import { formatNumber, formatUnitPriceNumber, ownerCompanyLabelOf } from "../constants";
 
 const SCALE = 2;
 const FONT_FAMILY = '"Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
@@ -33,7 +33,7 @@ const shortDate = (isoDate) => {
 const lastDigits = (vehicleNumbers) => vehicleNumbers.map((number) => number.trim().slice(-4)).join(", ");
 
 const itemsText = (items) =>
-  items.map(({ itemName, unitPrice }) => (unitPrice == null ? itemName : `${itemName} ${formatNumber(unitPrice, 4)}`)).join(" ");
+  items.map(({ itemName, unitPrice }) => (unitPrice == null ? itemName : `${itemName} ${formatUnitPriceNumber(unitPrice)}`)).join(" ");
 
 function planTable(direction, rows, time) {
   const isPurchase = direction === "PURCHASE";

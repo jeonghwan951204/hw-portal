@@ -5,7 +5,7 @@ import Toast from "../../contract/components/Toast";
 import {
   formatDate,
   formatMoney,
-  formatNumber,
+  formatUnitPriceNumber,
   OWNER_COMPANY_OPTIONS,
   ownerCompanyLabelOf,
   PAYMENT_STATUS_LABELS,
@@ -179,7 +179,7 @@ function PaymentTable({ direction, imageCopy, result, onOpenDetail }) {
         // 결제받을 업체(매출)는 차량이 여러 대면 대수로 줄여 보여 준다.
         const vehicleLabel = direction.key === "SALE" && row.vehicleCount > 1 ? `${row.vehicleCount}대` : vehicleNumbers;
         const items = row.items.map(({ itemName, unitPrice }) =>
-          unitPrice == null ? itemName : `${itemName} ${formatNumber(unitPrice, 4)}`
+          unitPrice == null ? itemName : `${itemName} ${formatUnitPriceNumber(unitPrice)}`
         ).join(" · ");
         const amount = row.totalAmount == null ? "" : formatMoney(row.totalAmount);
         const suffix = direction.key === "PURCHASE" && row.paymentStatus === "VAT_PAID" ? " (변제)" : "";

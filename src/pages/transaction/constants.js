@@ -82,8 +82,16 @@ const currencySuffixOf = (currency) => ({ KRW: "원", USD: " USD" })[currency] ?
 export const formatMoney = (value, currency) =>
   value == null ? "-" : `${formatNumber(value)}${currencySuffixOf(currency)}`;
 
-export const formatKgPrice = (value, currency) =>
-  value == null ? "미입력" : `${formatNumber(value, 2)}${currencySuffixOf(currency)}/kg`;
+// 원화 kg당 단가는 화면에서 소수점 아래를 버리고 정수로만 보여 준다(저장값·금액 계산은 그대로).
+// 계약 거래에서 넣은 실단가(원화 입금액÷수량)처럼 소수가 있는 단가도 정수로 보인다.
+export const formatUnitPriceNumber = (value) =>
+  value == null || value === "" ? "-" : formatNumber(Math.trunc(Number(value)));
+
+export const formatKgPrice = (value, currency) => {
+  if (value == null) return "미입력";
+  const isKrw = currency == null || currency === "KRW";
+  return `${isKrw ? formatUnitPriceNumber(value) : formatNumber(value, 2)}${currencySuffixOf(currency)}/kg`;
+};
 
 // ─── 숫자 입력 ────────────────────────────────────────────────────────────
 // 입력 문자열 → 숫자 또는 null. 빈 값은 null(=값 지움)로 본다.
