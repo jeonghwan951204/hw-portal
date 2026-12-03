@@ -1,4 +1,5 @@
 import { formatAveragePrice, formatKg, formatKoreanDate } from "../constants";
+import { formatNumber } from "../../weighing/constants";
 
 const hasQuantity = (stat) => Number(stat?.quantityKg ?? 0) !== 0;
 
@@ -45,9 +46,27 @@ function PriceCell({ stat, label, onOpen }) {
   );
 }
 
-// 한 행의 매입·매출 네 칸. itemId 가 없으면 합계 행
-function TradeCells({ itemId = null, label, purchase, sale, onOpenWeighings }) {
-  const open = (tradeDirection, stat) => () => onOpenWeighings({ itemId, label, tradeDirection, stat });
+const sameStat = (a, b) =>
+  Number(a?.quantityKg ?? 0) === Number(b?.quantityKg ?? 0) && Number(a?.weighingCount ?? 0) === Number(b?.weighingCount ?? 0);
+
+// 합계 행 아래 총 금액 칸. 단가가 없는 수량은 금액에서 빠지므로 함께 알린다
+function AmountCell({ stat }) {
+  const unpriced = Number(stat?.unpricedQuantityKg ?? 0);
+  return (
+    <td colSpan={2} className="border-l border-slate-200 px-4 py-2.5 text-right tabular-nums">
+      {stat?.amount == null ? (
+        <span className="text-slate-300">-</span>
+      ) : (
+        <span>{formatNumber(stat.amount)} 원</span>
+      )}
+      {unpriced !== 0 && <div className="text-[11px] font-normal text-amber-600">단가 없음 {formatKg(unpriced)} kg 제외</div>}
+    </td>
+  );
+}
+
+// 한 행의 매입·매출 네 칸. itemId 가 없으면 합계 행. includeSubItems 가 false 면 품목 자체 값이다
+function TradeCells({ itemId = null, includeSubItems = true, label, purchase, sale, onOpenWeighings }) {
+  const open = (tradeDirection, stat) => () => onOpenWeighings({ itemId, includeSubItems, label, tradeDirection, stat });
   const purchaseLabel = `${label} 매입`;
   const saleLabel = `${label} 매출`;
   return (
@@ -68,6 +87,7 @@ export default function PeriodTradeTable({
   dateTo,
   rows,
   parentIds,
+  ownExactIds,
   collapsedIds,
   totalPurchase,
   totalSale,
@@ -111,8 +131,9 @@ export default function PeriodTradeTable({
             </span>
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
-            원본 계근데이터의 인수량 기준이며, 상위 품목은 하위 품목을 포함한 합계입니다. 평균 단가는 단가가 있는 계근의
-            인수량 가중 평균(원/kg)입니다. 수량·단가 칸을 누르면 집계된 계근 목록을 볼 수 있습니다.
+            원본 계근데이터의 실중량 기준입니다. 펼친 상위 품목 행은 그 품목으로 직접 계근된 값만, 접은 상위 품목 행은
+            하위 품목을 포함한 합계(하위 포함)를 보여줍니다. 평균 단가는 단가가 있는 계근의 가중 평균(원/kg)이며 매입은
+            인수량으로 가중합니다. 총 금액은 단가가 있는 계근의 금액 합계입니다. 수량·단가 칸을 누르면 집계된 계근 목록을 볼 수 있습니다.
           </p>
         </div>
         {parentIds.size > 0 && (
@@ -150,6 +171,10 @@ export default function PeriodTradeTable({
                 const key = String(row.itemId);
                 const hasChildren = parentIds.has(key);
                 const collapsed = collapsedIds.has(key);
+                // 하위 품목 행이 아래에 보이면 겹치지 않게 품목 자체 값을, 아니면 하위 포함 합계를 보여준다.
+                // 단 고르지 않은 하위 품목 값이 있으면(품목 선택 조회) 자체 값만으로는 빠지는 값이 생기므로 하위 포함 합계를 둔다
+                const showsOwn = hasChildren && !collapsed && ownExactIds.has(key);
+                const includesSubItems = !showsOwn && (hasChildren || !sameStat(row.purchase, row.ownPurchase) || !sameStat(row.sale, row.ownSale));
                 return (
                   <tr key={key} className="hover:bg-slate-50/60">
                     <td className="px-4 py-2">
@@ -169,13 +194,17 @@ export default function PeriodTradeTable({
                           <span className="w-5 text-center text-slate-300">{row.depth > 0 ? "└" : ""}</span>
                         )}
                         <span className={row.depth === 0 ? "font-semibold text-slate-800" : "text-slate-700"}>{row.itemName}</span>
+                        {includesSubItems && (
+                          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">하위 포함</span>
+                        )}
                       </div>
                     </td>
                     <TradeCells
                       itemId={row.itemId}
-                      label={row.itemName}
-                      purchase={row.purchase}
-                      sale={row.sale}
+                      includeSubItems={!showsOwn}
+                      label={showsOwn ? `${row.itemName}(자체)` : includesSubItems ? `${row.itemName}(하위 포함)` : row.itemName}
+                      purchase={showsOwn ? row.ownPurchase : row.purchase}
+                      sale={showsOwn ? row.ownSale : row.sale}
                       onOpenWeighings={onOpenWeighings}
                     />
                   </tr>
@@ -186,6 +215,11 @@ export default function PeriodTradeTable({
               <tr>
                 <td className="px-4 py-2.5">합계</td>
                 <TradeCells label="합계" purchase={totalPurchase} sale={totalSale} onOpenWeighings={onOpenWeighings} />
+              </tr>
+              <tr className="border-t border-slate-200">
+                <td className="px-4 py-2.5">총 금액</td>
+                <AmountCell stat={totalPurchase} />
+                <AmountCell stat={totalSale} />
               </tr>
             </tfoot>
           </table>

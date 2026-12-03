@@ -3,7 +3,7 @@ import { fetchPeriodTradeWeighings } from "../api/inventoryApi";
 import { PERIOD_WEIGHING_PAGE_SIZE } from "../constants";
 
 // 기간 통계 칸을 눌렀을 때 그 칸에 집계된 계근 목록을 불러온다
-// target: { conditions, tradeDirection, itemIds, label, stat } — conditions 는 통계를 조회한 기간·자사·거래처
+// target: { conditions, tradeDirection, itemIds, includeSubItems, label, stat } — conditions 는 통계를 조회한 기간·자사·거래처
 export function usePeriodTradeWeighings() {
   const [target, setTarget] = useState(null);
   const [page, setPage] = useState(1);
@@ -22,6 +22,7 @@ export function usePeriodTradeWeighings() {
       ...target.conditions,
       tradeDirection: target.tradeDirection,
       itemIds: target.itemIds,
+      includeSubItems: target.includeSubItems ?? true,
       page,
       size: PERIOD_WEIGHING_PAGE_SIZE,
     })

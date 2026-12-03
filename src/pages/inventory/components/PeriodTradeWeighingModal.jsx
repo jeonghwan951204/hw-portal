@@ -34,6 +34,9 @@ function StatSummary({ stat }) {
       <span>
         평균 단가 <b className="text-sm tabular-nums text-slate-800">{formatAveragePrice(stat?.averageUnitPrice)}</b> 원/kg
       </span>
+      <span>
+        금액 <b className="text-sm tabular-nums text-slate-800">{formatNumber(stat?.amount)}</b> 원
+      </span>
       {unpriced !== 0 && <span className="text-amber-600">단가 없음 {formatKg(unpriced)} kg</span>}
     </div>
   );

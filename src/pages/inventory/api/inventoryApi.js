@@ -59,7 +59,7 @@ export const fetchDailyTrades = async ({ date, ownerCompany = "", itemIds = [] }
 // → { dateFrom, dateTo, ownerCompany, companyId,
 //     items[{ itemId, itemName, parentItemId, depth, purchase, sale, ownPurchase, ownSale }],
 //     totalPurchase, totalSale, unmapped }
-// 통계 항목은 { quantityKg, weighingCount, averageUnitPrice(원/kg, 없으면 null), unpricedQuantityKg }
+// 통계 항목은 { quantityKg, weighingCount, averageUnitPrice(원/kg, 없으면 null), unpricedQuantityKg, amount(원, 없으면 null) }
 export const fetchPeriodTrades = async ({ dateFrom = "", dateTo = "", ownerCompany = "", companyId = "", itemIds = [] }) => {
   const params = conditionParams({ ownerCompany, itemIds });
   if (dateFrom) params.set("dateFrom", dateFrom);
@@ -69,7 +69,8 @@ export const fetchPeriodTrades = async ({ dateFrom = "", dateTo = "", ownerCompa
 };
 
 // 기간 통계 한 칸(품목 × 매입/매출)에 집계된 계근 목록 (GET /api/inventory/stock/period-trades/weighings) → 공통 페이지 형식
-// tradeDirection 필수(PURCHASE/SALE). itemIds 는 각 품목의 하위 품목까지 포함하며, 생략하면 매핑된 전체 품목
+// tradeDirection 필수(PURCHASE/SALE). itemIds 는 includeSubItems(기본 true)면 각 품목의 하위 품목까지 포함하고,
+// false 면 그 품목에 직접 연결된 계근만(행의 ownPurchase/ownSale 범위). itemIds 를 생략하면 매핑된 전체 품목
 // content[{ weighingRecordId, ownerCompany, weighingDate, secondWeighedAt, vehicleNumber, companyId, companyName,
 //           itemId, itemName, transactionId, netWeightKg, priceQuantityKg, unitPrice, amount, saleLineApplied }]
 export const fetchPeriodTradeWeighings = async ({
@@ -79,11 +80,13 @@ export const fetchPeriodTradeWeighings = async ({
   companyId = "",
   tradeDirection,
   itemIds = [],
+  includeSubItems = true,
   page = 1,
   size = 20,
 }) => {
   const params = conditionParams({ ownerCompany, itemIds });
   params.set("tradeDirection", tradeDirection);
+  if (!includeSubItems) params.set("includeSubItems", "false");
   params.set("page", String(page));
   params.set("size", String(size));
   if (dateFrom) params.set("dateFrom", dateFrom);
