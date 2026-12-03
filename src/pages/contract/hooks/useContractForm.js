@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { createContract, fetchContractDetail, updateContract } from "../api/contractApi";
+import { createContract, fetchContractDetail, fetchItemOptions, updateContract } from "../api/contractApi";
 import { ENUM_GROUPS } from "../api/enumsApi";
 import { useCompanySearch } from "./useCompanySearch";
 import { useEnums } from "./useEnums";
@@ -47,7 +47,8 @@ const newPrice = () => ({
 
 const newItem = () => ({
   tempId: nextTempId("ni"),
-  name: "",
+  masterItemId: "", // 품목 마스터에서 고른 품목 ID
+  name: "", // 고른 품목명 (확인 단계 표시용)
   rates: {}, // priceTempId → 요율
   premiumOpen: false,
   premiums: {}, // priceTempId → 프리미엄 (펼치지 않으면 값 없음)
@@ -68,6 +69,41 @@ export function useContractForm() {
   const [prices, setPrices] = useState([]);
   const [items, setItems] = useState(() => [newItem()]);
   const [primaryItemId, setPrimaryItemId] = useState(() => items?.[0]?.tempId ?? null);
+  // 품목 마스터 목록 (계약 등록 시 품목 선택용)
+  const [itemOptions, setItemOptions] = useState([]);
+  const [itemOptionsLoading, setItemOptionsLoading] = useState(false);
+  const [itemOptionsError, setItemOptionsError] = useState("");
+
+  useEffect(() => {
+    if (isEdit) return undefined; // 수정은 헤더만 바꾼다
+    let alive = true;
+    setItemOptionsLoading(true);
+    setItemOptionsError("");
+    (async () => {
+      try {
+        const options = (await fetchItemOptions()) ?? [];
+        if (alive) setItemOptions(options);
+      } catch (e) {
+        if (!alive) return;
+        setItemOptions([]);
+        setItemOptionsError(e.message || "품목 목록을 불러오지 못했습니다");
+      } finally {
+        if (alive) setItemOptionsLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [isEdit]);
+
+  // 품목 검증 — 오류 메시지 반환 (없으면 "")
+  const validateItems = () => {
+    if (items.length === 0) return "품목을 1개 이상 추가하세요";
+    if (items.some((item) => !item.masterItemId)) return "모든 품목을 선택하세요";
+    const ids = items.map((item) => item.masterItemId);
+    if (new Set(ids).size !== ids.length) return "같은 품목을 두 번 넣을 수 없습니다";
+    return "";
+  };
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [customerName, setCustomerName] = useState(""); // 선택된 거래처명 (표시용)
@@ -143,10 +179,17 @@ export function useContractForm() {
     if (primaryItemId === tempId) setPrimaryItemId(rest[0]?.tempId ?? null);
   };
 
-  const handleItemChange = (tempId, field, value) =>
+  // 품목 선택 — 품목 마스터 ID와 이름을 함께 둔다
+  const handleItemSelect = (tempId, masterItemId) => {
+    const option = itemOptions.find((o) => String(o.itemId) === String(masterItemId));
     setItems((prev) =>
-      prev.map((i) => (i.tempId === tempId ? { ...i, [field]: value } : i))
+      prev.map((i) =>
+        i.tempId === tempId
+          ? { ...i, masterItemId: option ? String(option.itemId) : "", name: option?.itemName ?? "" }
+          : i
+      )
     );
+  };
 
   const handleItemRateChange = (tempId, priceTempId, value) => {
     if (value !== "" && Number(value) < 0) return;
@@ -182,6 +225,13 @@ export function useContractForm() {
       showToast("error", "계약명을 입력하세요");
       return;
     }
+    if (step === 3 && !isEdit) {
+      const itemError = validateItems();
+      if (itemError) {
+        showToast("error", itemError);
+        return;
+      }
+    }
     setStep((s) => Math.min(FORM_STEPS.length, s + 1));
   };
 
@@ -212,7 +262,7 @@ export function useContractForm() {
       })),
       // 품목들 — 품목별 요율·프리미엄을 prices[]로 (priceIndex 참조)
       items: items.map((it) => ({
-        itemName: it.name,
+        masterItemId: Number(it.masterItemId),
         primary: primaryItemId === it.tempId,
         prices: prices
           .map((p) => {
@@ -252,6 +302,14 @@ export function useContractForm() {
       showToast("error", "계약명을 입력하세요");
       setSaveModalOpen(false);
       return;
+    }
+    if (!isEdit) {
+      const itemError = validateItems();
+      if (itemError) {
+        showToast("error", itemError);
+        setSaveModalOpen(false);
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -312,11 +370,14 @@ export function useContractForm() {
     },
     itemsStep: {
       items,
+      itemOptions,
+      itemOptionsLoading,
+      itemOptionsError,
+      onItemSelect: handleItemSelect,
       prices,
       primaryItemId,
       onAdd: handleAddItem,
       onRemove: handleRemoveItem,
-      onItemChange: handleItemChange,
       onRateChange: handleItemRateChange,
       onPremiumChange: handleItemPremiumChange,
       onTogglePremium: handleTogglePremium,

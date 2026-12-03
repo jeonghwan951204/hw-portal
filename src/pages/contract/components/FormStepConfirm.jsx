@@ -83,7 +83,7 @@ export default function FormStepConfirm({
           <div className="space-y-2">
             {items.map((item) => (
               <div key={item.tempId} className="flex flex-wrap items-center gap-2.5 text-sm">
-                <span className="font-semibold text-slate-700">{item.name || "(품목명 미입력)"}</span>
+                <span className="font-semibold text-slate-700">{item.name || "(품목 미선택)"}</span>
                 {primaryItemId === item.tempId && (
                   <span className="text-[10px] font-bold text-blue-500 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded-full">
                     대표

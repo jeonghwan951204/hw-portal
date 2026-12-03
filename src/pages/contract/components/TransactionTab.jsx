@@ -1,5 +1,11 @@
 import { Fragment } from "react";
-import { PRICE_TYPE_STYLE, formatDate, formatNumber } from "../constants";
+import {
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_STATUS_STYLE,
+  PRICE_TYPE_STYLE,
+  formatDate,
+  formatNumber,
+} from "../constants";
 import PaymentForm from "./PaymentForm";
 import TransactionStatistics from "./TransactionStatistics";
 import TransactionEditForm from "./TransactionEditForm";
@@ -9,17 +15,144 @@ const INPUT_CLASS =
   "w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition-all bg-white";
 const LABEL_CLASS = "block text-[11px] font-bold text-slate-500 mb-1";
 
-function PaidBadge({ paid }) {
+function PaymentStatusBadge({ status }) {
   return (
     <span
-      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-        paid
-          ? "bg-emerald-50 text-emerald-600 border-emerald-200"
-          : "bg-amber-50 text-amber-600 border-amber-200"
+      className={`text-[11px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${
+        PAYMENT_STATUS_STYLE[status] ?? PAYMENT_STATUS_STYLE.UNPAID
       }`}
     >
-      {paid ? "결제완료" : "미결제"}
+      {PAYMENT_STATUS_LABELS[status] ?? status}
     </span>
+  );
+}
+
+// 연결된 거래 표시와 연결 상태 경고 (연결 조건 불일치, 거래 단가 불일치)
+function LinkInfo({ tx }) {
+  if (!tx.linked) return null;
+  const weighingPrice = tx.weighingUnitPriceMixed
+    ? "줄마다 다름"
+    : tx.weighingUnitPrice != null
+      ? `${formatNumber(tx.weighingUnitPrice)} 원/kg`
+      : "미입력";
+  return (
+    <div className="mt-1 space-y-0.5 text-[11px] font-medium">
+      <span className="inline-block px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-600">
+        거래 #{tx.weighingTransactionId} 연결
+      </span>
+      {tx.linkIssue && <p className="text-rose-500">연결 조건 불일치: {tx.linkIssue}</p>}
+      {!tx.linkIssue && tx.unitPriceMismatch && (
+        <p className="text-amber-600">거래 단가가 실단가와 다릅니다 (거래: {weighingPrice})</p>
+      )}
+    </div>
+  );
+}
+
+function RowActions({ tx, payment, edit, remove, compact = false }) {
+  const linkClass = (enabled, color) =>
+    `text-[11px] font-bold whitespace-nowrap ${
+      enabled ? `${color}${compact ? "" : " hover:opacity-80"}` : "text-slate-300 cursor-not-allowed"
+    }`;
+  return (
+    <>
+      <PaymentStatusBadge status={tx.paymentStatus} />
+      <button
+        type="button"
+        onClick={() => payment.onToggle(tx.transactionId)}
+        disabled={!tx.paymentEditable}
+        title={tx.paymentBlockedReason || undefined}
+        className={linkClass(tx.paymentEditable, "text-blue-600")}
+      >
+        결제 {tx.hasPaymentInfo ? "수정" : "입력"}
+      </button>
+      {tx.revertable && (
+        <button
+          type="button"
+          onClick={() => payment.onRevert(tx.transactionId)}
+          disabled={payment.revertingId === tx.transactionId}
+          className={linkClass(payment.revertingId !== tx.transactionId, "text-amber-600")}
+        >
+          {payment.revertingId === tx.transactionId ? "되돌리는 중..." : "결제 되돌리기"}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => edit.onToggle(tx.transactionId)}
+        disabled={!tx.editable}
+        title={tx.editBlockedReason || undefined}
+        className={linkClass(tx.editable, "text-slate-500")}
+      >
+        거래 수정
+      </button>
+      <button
+        type="button"
+        onClick={() => remove.onOpen(tx.transactionId)}
+        disabled={!tx.deletable || remove.deletingId === tx.transactionId}
+        title={tx.deleteBlockedReason || undefined}
+        className={linkClass(tx.deletable && remove.deletingId !== tx.transactionId, "text-red-500")}
+      >
+        {remove.deletingId === tx.transactionId ? "삭제 중..." : tx.linked ? "연결 해제" : "삭제"}
+      </button>
+    </>
+  );
+}
+
+// 거래관리의 거래 중 연결할 거래를 고른다
+function CandidatePicker({ candidates, selectedId, onSelect }) {
+  const { list, loading, error, onReload } = candidates;
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100">
+        <p className="text-xs font-bold text-slate-600">
+          연결할 거래 선택
+          <span className="ml-1 font-medium text-slate-400">같은 자사·거래처의 진행 중인 매출 거래</span>
+        </p>
+        <button type="button" onClick={onReload} className="text-[11px] font-bold text-blue-600 hover:text-blue-700">
+          새로고침
+        </button>
+      </div>
+      <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+        {loading && <p className="px-3 py-6 text-center text-xs text-slate-400">거래를 불러오는 중입니다...</p>}
+        {!loading && error && <p className="px-3 py-6 text-center text-xs text-red-500">{error}</p>}
+        {!loading && !error && list.length === 0 && (
+          <p className="px-3 py-6 text-center text-xs text-slate-400">연결할 수 있는 거래가 없습니다.</p>
+        )}
+        {!loading && !error && list.map((c) => {
+          const disabled = !!c.linkIssue;
+          const selected = String(c.weighingTransactionId) === String(selectedId);
+          return (
+            <label
+              key={c.weighingTransactionId}
+              className={`flex items-start gap-3 px-3 py-2 text-xs ${
+                disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-slate-50"
+              } ${selected ? "bg-blue-50/70" : ""}`}
+            >
+              <input
+                type="radio"
+                name="weighing-candidate"
+                className="mt-0.5 accent-blue-600"
+                checked={selected}
+                disabled={disabled}
+                onChange={() => onSelect(c.weighingTransactionId)}
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-semibold text-slate-700">거래 #{c.weighingTransactionId}</span>
+                  <span className="text-slate-500">{formatDate(c.transactionDate)}</span>
+                  <span className="text-slate-600">{c.itemNames.join(", ")}</span>
+                  <span className="font-mono text-slate-600">{formatNumber(c.totalQuantityKg)} kg</span>
+                  <span className="text-slate-400">
+                    거래 단가 {c.unitPrice != null ? `${formatNumber(c.unitPrice)} 원/kg` : "미입력"}
+                  </span>
+                  <PaymentStatusBadge status={c.paymentStatus} />
+                </div>
+                {c.linkIssue && <p className="mt-0.5 text-rose-500">{c.linkIssue}</p>}
+              </div>
+            </label>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -36,20 +169,59 @@ function TxForm({ form, isExport, unitHint }) {
     settlementError,
     submitting,
     onSubmit,
+    candidates,
   } = form;
   const moneyDigits = isExport ? 2 : 0;
+  const linked = values.source === "WEIGHING";
 
   return (
     <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/60 space-y-4 animate-fadeIn">
+      {/* 입력 방식 */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {[
+          { value: "MANUAL", label: "직접 입력" },
+          { value: "WEIGHING", label: "거래에서 가져오기" },
+        ].map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => values.source !== option.value && onChange("source", option.value)}
+            className={`px-3 py-1.5 rounded-lg border font-bold transition-all ${
+              values.source === option.value
+                ? "bg-blue-600 border-blue-600 text-white"
+                : "bg-white border-slate-200 text-slate-500 hover:bg-slate-50"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+        {linked && (
+          <span className="text-slate-500">
+            수량·납품일은 거래에서 가져오고, 결제상태는 거래와 함께 바뀝니다.
+            {isExport
+              ? " 입금을 등록하면 실단가(원화 입금액÷수량)가 거래에 들어갑니다."
+              : " 저장하면 단가가 실단가로 거래에 들어갑니다."}
+          </span>
+        )}
+      </div>
+
+      {linked && (
+        <CandidatePicker
+          candidates={candidates}
+          selectedId={values.weighingTransactionId}
+          onSelect={(weighingTransactionId) => onChange("weighingTransactionId", weighingTransactionId)}
+        />
+      )}
+
       {/* 거래 기본 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div>
           <label className={LABEL_CLASS}>납품일</label>
-          <input type="date" value={values.date} onChange={(e) => onChange("date", e.target.value)} className={INPUT_CLASS} />
+          <input type="date" value={values.date} onChange={(e) => onChange("date", e.target.value)} disabled={linked} className={`${INPUT_CLASS} disabled:bg-slate-100 disabled:text-slate-500`} />
         </div>
         <div>
           <label className={LABEL_CLASS}>품목</label>
-          <select value={values.itemId} onChange={(e) => onChange("itemId", e.target.value)} className={INPUT_CLASS}>
+          <select value={values.itemId} onChange={(e) => onChange("itemId", e.target.value)} disabled={linked} className={`${INPUT_CLASS} disabled:bg-slate-100 disabled:text-slate-500`}>
             <option value="">선택</option>
             {itemOptions.map((it) => (
               <option key={it.itemId} value={it.itemId}>{it.itemName}</option>
@@ -67,7 +239,7 @@ function TxForm({ form, isExport, unitHint }) {
         </div>
         <div>
           <label className={LABEL_CLASS}>수량(kg)</label>
-          <NumericInput placeholder="수량" value={values.quantity} onChange={(value) => onChange("quantity", value)} className={INPUT_CLASS} />
+          <NumericInput placeholder="수량" value={values.quantity} onChange={(value) => onChange("quantity", value)} disabled={linked} className={`${INPUT_CLASS} disabled:bg-slate-100 disabled:text-slate-500`} />
         </div>
       </div>
 
@@ -125,7 +297,8 @@ function TxForm({ form, isExport, unitHint }) {
         </div>
       )}
 
-      {/* 결제(실입금) 함께 입력 */}
+      {/* 결제(실입금) 함께 입력 — 거래와 연결하면 등록 후 '결제 입력'에서 넣는다 */}
+      {!linked && (
       <div className="border-t border-slate-200 pt-3">
         <label className="inline-flex items-center gap-1.5 cursor-pointer text-sm font-semibold text-slate-600 mb-2">
           <input type="checkbox" checked={values.withPayment} onChange={(e) => onChange("withPayment", e.target.checked)} className="w-4 h-4 accent-blue-600" />
@@ -160,6 +333,7 @@ function TxForm({ form, isExport, unitHint }) {
           </div>
         )}
       </div>
+      )}
 
       <div className="flex justify-end">
         <button
@@ -168,10 +342,12 @@ function TxForm({ form, isExport, unitHint }) {
           disabled={
             submitting ||
             settlementCalculating ||
-            (values.finalSettlement && !settlementPreview)
+            (values.finalSettlement && !settlementPreview) ||
+            (linked && !values.weighingTransactionId)
           }
           className={`px-5 py-2 text-sm font-bold text-white rounded-lg transition-all active:scale-95 ${
-            submitting || settlementCalculating || (values.finalSettlement && !settlementPreview)
+            submitting || settlementCalculating || (values.finalSettlement && !settlementPreview) ||
+            (linked && !values.weighingTransactionId)
               ? "bg-slate-300 cursor-not-allowed"
               : "bg-blue-600 hover:bg-blue-700"
           }`}
@@ -260,7 +436,10 @@ export default function TransactionTab({
               <Fragment key={tx.transactionId}>
                 <tr>
                 <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatDate(tx.transactionDate)}</td>
-                <td className="px-4 py-3 whitespace-nowrap font-semibold text-slate-700">{tx.itemName}</td>
+                <td className="px-4 py-3 font-semibold text-slate-700">
+                  <span className="whitespace-nowrap">{tx.itemName}</span>
+                  <LinkInfo tx={tx} />
+                </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${PRICE_TYPE_STYLE[tx.priceTypeLabel] ?? PRICE_TYPE_STYLE["원가"]}`}>
                     {tx.priceTypeLabel}
@@ -272,38 +451,7 @@ export default function TransactionTab({
                 <td className="px-4 py-3 text-right font-mono font-bold text-slate-700">{formatNumber(tx.amount, moneyDigits)}</td>
                 <td className="px-4 py-3 text-center">
                   <div className="flex items-center justify-center gap-2">
-                    <PaidBadge paid={tx.paid} />
-                    <button
-                      type="button"
-                      onClick={() => payment.onToggle(tx.transactionId)}
-                      className="text-[11px] font-bold text-blue-600 hover:text-blue-700"
-                    >
-                      결제 {tx.paid ? "수정" : "입력"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => edit.onToggle(tx.transactionId)}
-                      disabled={!tx.editable}
-                      title={tx.editBlockedReason || undefined}
-                      className={`text-[11px] font-bold ${
-                        tx.editable ? "text-slate-500 hover:text-slate-700" : "text-slate-300 cursor-not-allowed"
-                      }`}
-                    >
-                      거래 수정
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => remove.onOpen(tx.transactionId)}
-                      disabled={!tx.deletable || remove.deletingId === tx.transactionId}
-                      title={tx.deleteBlockedReason || undefined}
-                      className={`text-[11px] font-bold ${
-                        tx.deletable && remove.deletingId !== tx.transactionId
-                          ? "text-red-500 hover:text-red-600"
-                          : "text-slate-300 cursor-not-allowed"
-                      }`}
-                    >
-                      {remove.deletingId === tx.transactionId ? "삭제 중..." : "삭제"}
-                    </button>
+                    <RowActions tx={tx} payment={payment} edit={edit} remove={remove} />
                   </div>
                 </td>
                 </tr>
@@ -311,6 +459,7 @@ export default function TransactionTab({
                   <tr>
                     <td colSpan={8} className="px-4 py-3 bg-slate-50/50">
                       <PaymentForm
+                        key={tx.transactionId}
                         isExport={isExport}
                         tx={tx}
                         submitting={payment.submittingId === tx.transactionId}
@@ -368,41 +517,11 @@ export default function TransactionTab({
                   {tx.priceTypeLabel}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
-                <PaidBadge paid={tx.paid} />
-                <button
-                  type="button"
-                  onClick={() => payment.onToggle(tx.transactionId)}
-                  className="text-[11px] font-bold text-blue-600"
-                >
-                  결제 {tx.paid ? "수정" : "입력"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => edit.onToggle(tx.transactionId)}
-                  disabled={!tx.editable}
-                  title={tx.editBlockedReason || undefined}
-                  className={`text-[11px] font-bold ${
-                    tx.editable ? "text-slate-500" : "text-slate-300 cursor-not-allowed"
-                  }`}
-                >
-                  거래 수정
-                </button>
-                <button
-                  type="button"
-                  onClick={() => remove.onOpen(tx.transactionId)}
-                  disabled={!tx.deletable || remove.deletingId === tx.transactionId}
-                  title={tx.deleteBlockedReason || undefined}
-                  className={`text-[11px] font-bold ${
-                    tx.deletable && remove.deletingId !== tx.transactionId
-                      ? "text-red-500"
-                      : "text-slate-300 cursor-not-allowed"
-                  }`}
-                >
-                  {remove.deletingId === tx.transactionId ? "삭제 중..." : "삭제"}
-                </button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <RowActions tx={tx} payment={payment} edit={edit} remove={remove} compact />
               </div>
             </div>
+            <LinkInfo tx={tx} />
             <div className="mt-2 flex items-center justify-between text-sm">
               <span className="text-xs text-slate-400">
                 {formatDate(tx.transactionDate)} · 수량 {formatNumber(tx.quantity)}kg

@@ -26,6 +26,7 @@ export default function ContractDetailPage() {
     txTab,
     deleteModal,
     transactionDeleteModal,
+    revertPaymentModal,
     toast,
   } = useContractDetail();
 
@@ -77,6 +78,15 @@ export default function ContractDetailPage() {
         danger
         onConfirm={transactionDeleteModal.onConfirm}
         onCancel={transactionDeleteModal.onCancel}
+      />
+      <ConfirmModal
+        open={revertPaymentModal.open}
+        title="결제 되돌리기"
+        message="연결된 거래의 결제상태를 미결제로 되돌립니다. 거래관리에서도 다시 진행 중이 됩니다. 입금 정보는 그대로 남습니다."
+        confirmLabel="되돌리기"
+        danger
+        onConfirm={revertPaymentModal.onConfirm}
+        onCancel={revertPaymentModal.onCancel}
       />
       <Toast toast={toast} />
     </>

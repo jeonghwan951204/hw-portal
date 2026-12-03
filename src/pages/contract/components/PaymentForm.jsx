@@ -62,8 +62,10 @@ export default function PaymentForm({ isExport, tx, submitting, onSave, onCancel
   const exchangePairValid =
     (form.paidExchange === "" && form.paidAmount === "") ||
     (form.paidExchange !== "" && form.paidAmount !== "");
+  // 거래와 연결된 수출 계약 거래는 원화 입금액으로 실단가를 계산하므로 필수다
+  const linkedExportNeedsKrw = tx.linked && isExport;
   const canSave = isExport
-    ? form.paidForeign !== "" && exchangePairValid
+    ? form.paidForeign !== "" && exchangePairValid && (!linkedExportNeedsKrw || form.paidAmount !== "")
     : form.paidAmount !== "";
 
   const handleSave = () => {
@@ -82,7 +84,7 @@ export default function PaymentForm({ isExport, tx, submitting, onSave, onCancel
     <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 animate-fadeIn">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-bold text-slate-600">
-          결제 {tx.paid ? "수정" : "입력"}
+          결제 {tx.hasPaymentInfo ? "수정" : "입력"}
         </p>
         <p className="text-xs text-slate-400">
           정산금액 {formatNumber(tx.amount, isExport ? 2 : 0)}
@@ -138,6 +140,18 @@ export default function PaymentForm({ isExport, tx, submitting, onSave, onCancel
           />
         </div>
       </div>
+
+      {tx.linked && (
+        <p className="text-xs text-blue-600">
+          {tx.paid
+            ? isExport
+              ? "연결된 거래가 결제 완료 상태입니다. 저장하면 바뀐 원화 입금액으로 거래의 실단가와 결제금액을 다시 반영합니다."
+              : "연결된 거래가 결제 완료 상태입니다. 저장하면 바뀐 입금액을 거래의 결제금액에 반영합니다."
+            : isExport
+              ? "저장하면 원화 입금액÷수량을 실단가로 거래에 넣고, 거래도 결제 완료로 마감합니다. 원화 입금액이 필요합니다."
+              : "저장하면 연결된 거래도 결제 완료로 마감합니다."}
+        </p>
+      )}
 
       {isExport && !exchangePairValid && (
         <p className="text-xs text-rose-500">

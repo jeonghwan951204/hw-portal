@@ -33,6 +33,19 @@ export const PRICE_TYPE_STYLE = {
 
 // ─── 표시 헬퍼 ────────────────────────────────────────────────────────────────
 // yyyy-MM-dd → yyyy.MM.dd
+// 결제상태 — 거래(weighing_transaction)의 결제상태. 거래관리 화면(pages/transaction/constants.js)과 같은 이름
+export const PAYMENT_STATUS_LABELS = {
+  UNPAID: "미결제",
+  VAT_PAID: "부가세 결제",
+  PAID: "결제 완료",
+};
+
+export const PAYMENT_STATUS_STYLE = {
+  UNPAID: "bg-amber-50 text-amber-600 border-amber-200",
+  VAT_PAID: "bg-sky-50 text-sky-600 border-sky-200",
+  PAID: "bg-emerald-50 text-emerald-600 border-emerald-200",
+};
+
 export const formatDate = (iso) => (iso ? iso.replaceAll("-", ".") : "-");
 
 // 현재 로컬 날짜를 date input 형식(yyyy-MM-dd)으로 반환한다.

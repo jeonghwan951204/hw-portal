@@ -8,11 +8,14 @@ const INPUT_CLASS =
 // 요율 컬럼은 스텝 2에서 추가한 단가 수만큼 동적 생성.
 export default function FormStepItems({
   items,
+  itemOptions = [],
+  itemOptionsLoading,
+  itemOptionsError,
+  onItemSelect,
   prices,
   primaryItemId,
   onAdd,
   onRemove,
-  onItemChange,
   onRateChange,
   onPremiumChange,
   onTogglePremium,
@@ -27,7 +30,7 @@ export default function FormStepItems({
             <thead>
               <tr className="bg-slate-50 text-slate-400 text-xs">
                 <th className="px-4 py-2.5 text-center font-semibold whitespace-nowrap">대표</th>
-                <th className="px-4 py-2.5 text-left font-semibold whitespace-nowrap">품목명</th>
+                <th className="px-4 py-2.5 text-left font-semibold whitespace-nowrap">품목</th>
                 {prices.map((price, idx) => (
                   <th key={price.tempId} className="px-4 py-2.5 text-left font-semibold whitespace-nowrap">
                     {priceTypeLabel(price.priceType) || `단가 ${idx + 1}`} 요율(%)
@@ -57,13 +60,27 @@ export default function FormStepItems({
                       />
                     </td>
                     <td className="px-4 py-3 min-w-36">
-                      <input
-                        type="text"
-                        placeholder="품목명"
-                        value={item.name}
-                        onChange={(e) => onItemChange(item.tempId, "name", e.target.value)}
+                      <select
+                        value={item.masterItemId}
+                        onChange={(e) => onItemSelect(item.tempId, e.target.value)}
+                        disabled={itemOptionsLoading}
                         className={INPUT_CLASS}
-                      />
+                      >
+                        <option value="">{itemOptionsLoading ? "품목 불러오는 중..." : "품목 선택"}</option>
+                        {itemOptions.map((option) => {
+                          // 다른 행에서 이미 고른 품목은 고를 수 없다
+                          const takenByOther = items.some(
+                            (other) =>
+                              other.tempId !== item.tempId &&
+                              String(other.masterItemId) === String(option.itemId)
+                          );
+                          return (
+                            <option key={option.itemId} value={option.itemId} disabled={takenByOther}>
+                              {option.parentItemId != null ? `└ ${option.itemName}` : option.itemName}
+                            </option>
+                          );
+                        })}
+                      </select>
                     </td>
                     {prices.map((price) => (
                       <td key={price.tempId} className="px-4 py-3 min-w-28">
@@ -123,6 +140,15 @@ export default function FormStepItems({
           </table>
         </div>
       </div>
+
+      {itemOptionsError && (
+        <p className="text-xs text-red-500 px-1">{itemOptionsError}</p>
+      )}
+      {!itemOptionsLoading && !itemOptionsError && itemOptions.length === 0 && (
+        <p className="text-xs text-amber-500 px-1">
+          선택할 품목이 없습니다. 품목 관리에서 품목을 먼저 등록하세요.
+        </p>
+      )}
 
       {prices.length === 0 && (
         <p className="text-xs text-amber-500 px-1">

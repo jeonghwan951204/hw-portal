@@ -82,6 +82,11 @@ export default function TransactionEditForm({
     <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 animate-fadeIn">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-bold text-slate-600">거래 내역 수정</p>
+        {tx.linked && (
+          <p className="text-xs text-blue-600">
+            거래 #{tx.weighingTransactionId}와 연결되어 품목·납품일·수량은 거래 값을 씁니다.
+          </p>
+        )}
         {tx.isFinalSettlement && (
           <p className="text-xs text-violet-500">
             마지막 정산 거래는 품목이 고정되며, 정산가는 수량에 따라 다시 계산됩니다.
@@ -96,6 +101,7 @@ export default function TransactionEditForm({
             type="date"
             value={form.transactionDate}
             onChange={(e) => handleChange("transactionDate", e.target.value)}
+            disabled={tx.linked}
             className={INPUT_CLASS}
           />
         </div>
@@ -104,7 +110,7 @@ export default function TransactionEditForm({
           <select
             value={form.itemId}
             onChange={(e) => handleChange("itemId", e.target.value)}
-            disabled={tx.isFinalSettlement}
+            disabled={tx.isFinalSettlement || tx.linked}
             className={INPUT_CLASS}
           >
             <option value="">선택</option>
@@ -136,6 +142,7 @@ export default function TransactionEditForm({
           <NumericInput
             value={form.quantity}
             onChange={(value) => handleChange("quantity", value)}
+            disabled={tx.linked}
             className={INPUT_CLASS}
           />
         </div>

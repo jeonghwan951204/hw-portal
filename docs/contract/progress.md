@@ -109,6 +109,21 @@ contract/
 - **오류 메시지**: mutation은 `CommonResponse{message}`라 서버 메시지를 토스트로 그대로 노출. (조회 실패는 일반 문구)
 - `mockData.js` 삭제 완료.
 
+## 5-1. 거래 연결 (2026-12-03)
+
+백엔드 기준: `hw-back/docs/contract/contract-weighing-link-frontend.md`, ADR 0002.
+
+- 거래 내역 탭의 거래 등록에 **직접 입력 / 거래에서 가져오기**를 둔다. 거래에서 가져오면 `GET .../transactions/weighing-candidates`
+  후보 중 하나를 고르고, 품목·납품일·수량은 거래 값으로 고정된다. 결제 함께 입력은 숨긴다.
+- 결제 배지는 응답의 `paymentStatus`(미결제·부가세 결제·결제 완료)를 쓴다. 연결된 행은 `거래 #id 연결`,
+  연결 조건 불일치(`linkIssue`), 거래 단가 불일치(`unitPriceMismatch`)를 품목 칸 아래에 보여 준다.
+- 연결된 행: 결제 입력이 거래도 결제 완료로 마감한다(수출은 원화 입금액 필수). `결제 되돌리기`는 거래 API로 미결제로 되돌린다.
+  삭제 버튼은 `연결 해제`로 보이고, 수정 폼은 품목·납품일·수량이 읽기 전용이다.
+- 관련 파일: `hooks/useContractDetail.js`, `components/TransactionTab.jsx`, `PaymentForm.jsx`, `TransactionEditForm.jsx`,
+  `api/contractApi.js`(`fetchWeighingCandidates`, `revertWeighingPayment`), `constants.js`(`PAYMENT_STATUS_*`), `detail.jsx`.
+
+---
+
 ## 6. 미지원(엔드포인트 없음) / 다음 작업 후보
 
 - 확정된 단가 및 계약 품목 구성의 개별 수정.

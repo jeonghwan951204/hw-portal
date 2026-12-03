@@ -11,7 +11,9 @@ import {
   fetchContractPrices,
   fetchTransactionStatistics,
   fetchTransactions,
+  fetchWeighingCandidates,
   recalcPrice,
+  revertWeighingPayment,
   updateContractPrice,
   updateContractStatus,
   updateTransaction,
@@ -31,7 +33,10 @@ const DETAIL_ENUMS = [
 ];
 
 const numOrUndef = (v) => (v === "" || v == null ? undefined : Number(v));
+// source: MANUAL(직접 입력) | WEIGHING(거래관리의 거래를 참조)
 const emptyTxForm = () => ({
+  source: "MANUAL",
+  weighingTransactionId: "",
   date: getLocalDateString(),
   itemId: "",
   priceType: "",
@@ -93,6 +98,13 @@ export function useContractDetail() {
   const [editSettlementError, setEditSettlementError] = useState("");
   const [deleteTransactionId, setDeleteTransactionId] = useState(null);
   const [deletingTransactionId, setDeletingTransactionId] = useState(null);
+  // 거래 연결 후보 (거래관리의 진행 중인 매출 거래)
+  const [candidates, setCandidates] = useState([]);
+  const [candidatesLoading, setCandidatesLoading] = useState(false);
+  const [candidatesError, setCandidatesError] = useState("");
+  // 연결된 거래의 결제 되돌리기 확인
+  const [revertTransactionId, setRevertTransactionId] = useState(null);
+  const [revertingTransactionId, setRevertingTransactionId] = useState(null);
 
   // 계약의 전체 단가 상세(기간·확정·기준값 + 품목별 최종단가) 로드
   const loadPrices = async () => {
@@ -121,6 +133,19 @@ export function useContractDetail() {
       setTransactionsError(e.message || "거래 내역을 불러오지 못했습니다");
     } finally {
       setTransactionsLoading(false);
+    }
+  };
+
+  const loadCandidates = async () => {
+    setCandidatesLoading(true);
+    setCandidatesError("");
+    try {
+      setCandidates((await fetchWeighingCandidates(id)) ?? []);
+    } catch (e) {
+      setCandidates([]);
+      setCandidatesError(e.message || "연결할 거래를 불러오지 못했습니다");
+    } finally {
+      setCandidatesLoading(false);
     }
   };
 
@@ -364,20 +389,28 @@ export function useContractDetail() {
         transactions.some((transaction) => transaction.isFinalSettlement);
 
       return transactions.map((t) => {
-        const paid = t.paidForeign != null || t.paidAmount != null || t.paidDate != null;
+        // 결제상태는 서버가 정한다 — 연결된 계약 거래는 거래의 결제상태, 아니면 결제 정보 유무
+        const linked = t.weighingTransactionId != null;
+        const paid = t.paymentStatus === "PAID";
         const settlement = !!(t.isFinalSettlement || t.priceType === "SETTLEMENT");
         const generalTransactionLocked = !settlement && hasFinalSettlement;
         // 결제가 등록된 마지막 정산 거래는 서버에서 수정 불가(400) — 결제 정보 수정만 가능
         const paidSettlementLocked = settlement && paid;
+        // 연결 조건이 깨진 거래는 결제 완료 전 입금 등록이 막힌다
+        const paymentBlocked = linked && !paid && !!t.linkIssue;
         return {
           ...t,
           isFinalSettlement: settlement,
           itemName: itemNameById[t.itemId] ?? "-",
           priceTypeLabel: labelOf(ENUM_GROUPS.PRICE_TYPE, t.priceType),
+          linked,
           paid,
+          hasPaymentInfo: t.paidCurrency != null,
           deletable: !paid && !generalTransactionLocked,
           deleteBlockedReason: paid
-            ? "결제가 완료된 거래는 삭제할 수 없습니다"
+            ? linked
+              ? "결제 완료된 거래와 연결된 계약 거래는 삭제할 수 없습니다"
+              : "결제가 완료된 거래는 삭제할 수 없습니다"
             : generalTransactionLocked
               ? "마지막 정산 거래가 있어 일반 거래는 삭제할 수 없습니다"
               : "",
@@ -385,6 +418,9 @@ export function useContractDetail() {
           editBlockedReason: paidSettlementLocked
             ? "결제 정보가 등록된 마지막 정산 거래는 수정할 수 없습니다."
             : "",
+          paymentEditable: !paymentBlocked,
+          paymentBlockedReason: paymentBlocked ? t.linkIssue : "",
+          revertable: linked && t.paymentStatus !== "UNPAID",
         };
       });
     },
@@ -437,7 +473,32 @@ export function useContractDetail() {
   const handleTxFormChange = (field, value) => {
     if (["quantity", "paidAmount", "paidForeign", "paidExchange"].includes(field) && value !== "" && Number(value) < 0)
       return;
+    if (field === "source" && value === "WEIGHING") loadCandidates();
     setTxForm((prev) => {
+      if (field === "source") {
+        // 입력 방식을 바꾸면 거래에서 가져온 값과 결제 입력을 비운다
+        return {
+          ...prev,
+          source: value,
+          weighingTransactionId: "",
+          itemId: "",
+          quantity: "",
+          date: getLocalDateString(),
+          withPayment: false,
+        };
+      }
+      if (field === "weighingTransactionId") {
+        // 거래를 고르면 계약 품목·수량·납품일을 그 거래에서 가져온다
+        const candidate = candidates.find((c) => String(c.weighingTransactionId) === String(value));
+        if (!candidate || candidate.linkIssue) return prev;
+        return {
+          ...prev,
+          weighingTransactionId: String(candidate.weighingTransactionId),
+          itemId: String(candidate.contractItemId),
+          quantity: String(candidate.totalQuantityKg),
+          date: candidate.transactionDate,
+        };
+      }
       if (field === "priceType") {
         let finalSettlement = prev.finalSettlement;
         if (value === "SETTLEMENT") finalSettlement = true;
@@ -467,6 +528,11 @@ export function useContractDetail() {
 
   const handleSubmitTransaction = async () => {
     if (submittingTx) return;
+    const linked = txForm.source === "WEIGHING";
+    if (linked && !txForm.weighingTransactionId) {
+      showToast("error", "연결할 거래를 선택하세요");
+      return;
+    }
     if (!txForm.date || !txForm.itemId || !txForm.priceType || txForm.quantity === "") {
       showToast("error", "납품일·품목·단가유형·수량을 모두 입력하세요");
       return;
@@ -480,15 +546,24 @@ export function useContractDetail() {
       showToast("error", "선택한 품목·단가유형의 산정단가가 아직 없습니다");
       return;
     }
-    const body = {
-      itemId: Number(txForm.itemId),
-      transactionDate: txForm.date,
-      quantity: Number(txForm.quantity),
-      priceType: txForm.priceType,
-      isFinalSettlement: txForm.finalSettlement || undefined,
-      unitPrice: txForm.finalSettlement ? undefined : Number(derivedUnitPrice),
-    };
-    if (txForm.withPayment) {
+    // 거래와 연결하면 수량·납품일은 서버가 거래에서 가져오고, 입금은 등록 후 따로 입력한다
+    const body = linked
+      ? {
+          itemId: Number(txForm.itemId),
+          weighingTransactionId: Number(txForm.weighingTransactionId),
+          priceType: txForm.priceType,
+          isFinalSettlement: txForm.finalSettlement || undefined,
+          unitPrice: txForm.finalSettlement ? undefined : Number(derivedUnitPrice),
+        }
+      : {
+          itemId: Number(txForm.itemId),
+          transactionDate: txForm.date,
+          quantity: Number(txForm.quantity),
+          priceType: txForm.priceType,
+          isFinalSettlement: txForm.finalSettlement || undefined,
+          unitPrice: txForm.finalSettlement ? undefined : Number(derivedUnitPrice),
+        };
+    if (!linked && txForm.withPayment) {
       body.paidCurrency = isExport ? "USD" : "KRW";
       body.paidAmount = numOrUndef(txForm.paidAmount);
       body.paidDate = txForm.paidDate || undefined;
@@ -567,6 +642,28 @@ export function useContractDetail() {
       setDeleteTransactionId(null);
     } finally {
       setDeletingTransactionId(null);
+    }
+  };
+
+  // ── 연결된 거래의 결제 되돌리기 ──
+  const handleRevertPayment = async () => {
+    if (!revertTransactionId || revertingTransactionId) return;
+    const transaction = txVM.find((tx) => tx.transactionId === revertTransactionId);
+    if (!transaction?.revertable) {
+      setRevertTransactionId(null);
+      return;
+    }
+    setRevertingTransactionId(revertTransactionId);
+    try {
+      await revertWeighingPayment(transaction.weighingTransactionId);
+      await Promise.all([loadTransactions(), loadTransactionStatistics()]);
+      setRevertTransactionId(null);
+      showToast("success", "결제상태를 미결제로 되돌렸습니다");
+    } catch (e) {
+      showToast("error", e.message || "결제상태를 되돌리지 못했습니다");
+      setRevertTransactionId(null);
+    } finally {
+      setRevertingTransactionId(null);
     }
   };
 
@@ -866,8 +963,17 @@ export function useContractDetail() {
       },
       form: {
         open: txFormOpen,
-        onToggle: () => setTxFormOpen((v) => !v),
+        onToggle: () => {
+          if (!txFormOpen && txForm.source === "WEIGHING") loadCandidates();
+          setTxFormOpen((v) => !v);
+        },
         values: txForm,
+        candidates: {
+          list: candidates,
+          loading: candidatesLoading,
+          error: candidatesError,
+          onReload: loadCandidates,
+        },
         onChange: handleTxFormChange,
         itemOptions: detail?.items ?? [],
         priceTypeOptions: txPriceTypeOptions,
@@ -881,11 +987,18 @@ export function useContractDetail() {
       payment: {
         expandedId: expandedPaymentId,
         onToggle: (transactionId) => {
+          const transaction = txVM.find((tx) => tx.transactionId === transactionId);
+          if (expandedPaymentId !== transactionId && transaction && !transaction.paymentEditable) {
+            showToast("error", transaction.paymentBlockedReason || "입금을 등록할 수 없는 거래입니다");
+            return;
+          }
           setExpandedEditId(null);
           setExpandedPaymentId((current) => (current === transactionId ? null : transactionId));
         },
         submittingId: submittingPaymentId,
         onSave: handleSavePayment,
+        revertingId: revertingTransactionId,
+        onRevert: (transactionId) => setRevertTransactionId(transactionId),
       },
       edit: {
         expandedId: expandedEditId,
@@ -928,6 +1041,13 @@ export function useContractDetail() {
       onConfirm: handleDeleteTransaction,
       onCancel: () => {
         if (!deletingTransactionId) setDeleteTransactionId(null);
+      },
+    },
+    revertPaymentModal: {
+      open: revertTransactionId != null,
+      onConfirm: handleRevertPayment,
+      onCancel: () => {
+        if (!revertingTransactionId) setRevertTransactionId(null);
       },
     },
     deleteModal: {

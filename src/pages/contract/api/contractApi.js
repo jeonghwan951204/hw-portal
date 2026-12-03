@@ -190,6 +190,26 @@ export const updateTransactionPayment = async (contractId, transactionId, body) 
     })
   );
 
+// 계약 거래와 연결할 수 있는 거래 후보 (같은 자사·거래처의 진행 중인 매출 거래)
+export const fetchWeighingCandidates = async (contractId) =>
+  asJson(await apiFetch(`/api/contracts/${contractId}/transactions/weighing-candidates`));
+
+// 연결된 거래의 결제를 미결제로 되돌린다 — 거래 API를 쓴다(최신 version을 읽은 뒤 변경)
+export const revertWeighingPayment = async (weighingTransactionId) => {
+  const detail = await asJson(await apiFetch(`/api/weighing-transactions/${weighingTransactionId}`));
+  return asJson(
+    await apiFetch(`/api/weighing-transactions/${weighingTransactionId}/payment`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentStatus: "UNPAID", version: detail.version }),
+    })
+  );
+};
+
+// ─── 품목 ──────────────────────────────────────────────────────────────────
+// 계약 품목 선택용 활성 품목 목록 (상위 품목 다음에 하위 품목 순) → [{ itemId, itemName, parentItemId, ... }]
+export const fetchItemOptions = async () => asJson(await apiFetch("/api/items"));
+
 // ─── 거래처 ────────────────────────────────────────────────────────────────
 // 거래처(회사) 셀렉트용 목록 → [{ id, name }]
 export const fetchCompanies = async (keyword) => {
