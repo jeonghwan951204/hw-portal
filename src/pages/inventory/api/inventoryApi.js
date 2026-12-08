@@ -57,9 +57,10 @@ export const fetchDailyTrades = async ({ date, ownerCompany = "", itemIds = [] }
 
 // 기간별 품목별 입출고 통계 (GET /api/inventory/stock/period-trades)
 // → { dateFrom, dateTo, ownerCompany, companyId,
-//     items[{ itemId, itemName, parentItemId, depth, purchase, sale, ownPurchase, ownSale }],
-//     totalPurchase, totalSale, unmapped }
+//     items[{ itemId, itemName, parentItemId, depth, purchase, sale, ownPurchase, ownSale, stock, ownStock }],
+//     totalPurchase, totalSale, totalStock, unmapped }
 // 통계 항목은 { quantityKg, weighingCount, averageUnitPrice(원/kg, 없으면 null), unpricedQuantityKg, amount(원, 없으면 null) }
+// 재고 항목은 { openingKg(시작일 전날 끝), closingKg(종료일 끝), otherChangeKg(기간 중 반품 줄·재고 보정) } — 거래처와 관계없는 자사 재고
 export const fetchPeriodTrades = async ({ dateFrom = "", dateTo = "", ownerCompany = "", companyId = "", itemIds = [] }) => {
   const params = conditionParams({ ownerCompany, itemIds });
   if (dateFrom) params.set("dateFrom", dateFrom);

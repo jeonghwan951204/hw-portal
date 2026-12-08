@@ -12,7 +12,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 const sumOf = (stats, field) => stats.reduce((total, stat) => total + Number(stat?.[field] ?? 0), 0);
 const closeTo = (a, b) => Math.abs(a - b) < 0.0001;
 
-// 자체 값 + 바로 아래 하위 품목 행들의 하위 포함 값이 이 품목의 하위 포함 값과 같은 품목 id 집합.
+// 자체 값 + 바로 아래 하위 품목 행들의 하위 포함 값이 이 품목의 하위 포함 값과 같은 품목 id 집합(매입·매출·기초 재고 모두).
 // 이 품목만 펼쳤을 때 자체 값을 보여줘도 보이는 행의 합이 합계와 맞는다.
 // 품목 선택 조회에서 하위 품목 일부만 골랐으면 고르지 않은 하위 품목 값이 빠지므로 제외된다.
 const ownExactIdsOf = (rows) => {
@@ -28,10 +28,11 @@ const ownExactIdsOf = (rows) => {
     const row = rows.find((candidate) => String(candidate.itemId) === key);
     if (!row) return;
     const matches = [
-      ["purchase", "ownPurchase"],
-      ["sale", "ownSale"],
-    ].every(([subtree, own]) =>
-      ["quantityKg", "weighingCount"].every((field) =>
+      ["purchase", "ownPurchase", ["quantityKg", "weighingCount"]],
+      ["sale", "ownSale", ["quantityKg", "weighingCount"]],
+      ["stock", "ownStock", ["openingKg"]],
+    ].every(([subtree, own, fields]) =>
+      fields.every((field) =>
         closeTo(sumOf([row[own], ...children.map((child) => child[subtree])], field), Number(row[subtree]?.[field] ?? 0)),
       ),
     );
@@ -154,6 +155,9 @@ export function useInventoryPeriodTrades() {
       collapsedIds,
       totalPurchase: data?.totalPurchase ?? null,
       totalSale: data?.totalSale ?? null,
+      totalStock: data?.totalStock ?? null,
+      // 재고는 거래처별로 나뉘지 않으므로 거래처 조건으로 조회한 결과에서는 보여주지 않는다
+      showStock: data?.companyId == null,
       onToggleCollapse: (itemId) =>
         setCollapsedIds((current) => {
           const next = new Set(current);
