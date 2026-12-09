@@ -88,7 +88,7 @@ Routes are declared in [src/App.jsx](src/App.jsx). Feature folders map to backen
 | `/companies`, `/companies/new`, `/companies/:id/edit` | `pages/companies/` | `company` |
 | `/items` | `pages/items/` | `item` |
 | `/admin` | `pages/admin/` | `auth/admin` (members, share links) |
-| `/admin/discord-messages/...` | `pages/discordMessage/` | `messages/discord` |
+| `/admin/scheduled-messages/...` | `pages/scheduledMessage/` | `messages/scheduled` (scheduled messages to Discord/Slack) |
 | `/notice`, `/documents` | `NoticePage.jsx`, `DocumentsPage.jsx` | — |
 | `/signup`, `/signup/:linkId` | `SignupPage.jsx` | `auth` |
 

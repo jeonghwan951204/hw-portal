@@ -3,15 +3,15 @@ import { useNavigate } from "react-router-dom";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { useToast } from "../../contract/hooks/useToast";
 import {
-  deleteDiscordMessage,
+  deleteScheduledMessage,
   fetchDataSources,
-  fetchDiscordMessages,
-  sendDiscordMessage,
-  updateDiscordMessage,
-} from "../api/discordMessageApi";
-import { LIST_PATH, toRequestBody } from "../constants";
+  fetchScheduledMessages,
+  sendScheduledMessage,
+  updateScheduledMessage,
+} from "../api/scheduledMessageApi";
+import { formatTarget, LIST_PATH, toRequestBody } from "../constants";
 
-export const useDiscordMessageList = () => {
+export const useScheduledMessageList = () => {
   const navigate = useNavigate();
   const { toast, showToast } = useToast();
   const { confirm, confirmModal } = useConfirm();
@@ -26,7 +26,7 @@ export const useDiscordMessageList = () => {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchDiscordMessages();
+      const data = await fetchScheduledMessages();
       setMessages(Array.isArray(data) ? data : []);
     } catch (loadError) {
       setMessages([]);
@@ -51,7 +51,7 @@ export const useDiscordMessageList = () => {
   const handleToggleEnabled = async (message) => {
     setBusyId(message.id);
     try {
-      const updated = await updateDiscordMessage(message.id, {
+      const updated = await updateScheduledMessage(message.id, {
         ...toRequestBody(message),
         enabled: !message.enabled,
       });
@@ -81,7 +81,7 @@ export const useDiscordMessageList = () => {
 
     setBusyId(message.id);
     try {
-      await deleteDiscordMessage(message.id);
+      await deleteScheduledMessage(message.id);
       setMessages((current) => current.filter((item) => item.id !== message.id));
       showToast("success", "메시지를 삭제했습니다.");
     } catch (deleteError) {
@@ -94,7 +94,7 @@ export const useDiscordMessageList = () => {
   const handleSendNow = async (message) => {
     const ok = await confirm({
       title: "지금 발송",
-      message: `'${message.name}' 메시지를 '${message.channel}' 채널로 지금 발송하시겠습니까?\n실제 디스코드 채널로 나갑니다.`,
+      message: `'${message.name}' 메시지를 지금 발송하시겠습니까?\n발송 대상: ${(message.targets ?? []).map((target) => formatTarget(target)).join(", ")}\n실제 채널로 나갑니다.`,
       confirmLabel: "발송",
     });
     if (!ok) {
@@ -104,11 +104,15 @@ export const useDiscordMessageList = () => {
     setBusyId(message.id);
     setSendResult(null);
     try {
-      const result = await sendDiscordMessage(message.id);
+      const result = await sendScheduledMessage(message.id);
       setSendResult({ name: message.name, ...result });
-      if (result?.sent) {
+      const failedCount = (result?.targets ?? []).filter((target) => !target.sent).length;
+      if (result?.sent && failedCount === 0) {
         showToast("success", "메시지를 발송했습니다.");
-        await loadMessages();
+      } else if (result?.sent) {
+        showToast("error", `발송 대상 ${failedCount}곳에 보내지 못했습니다.`);
+      } else if (failedCount > 0) {
+        showToast("error", "메시지를 발송하지 못했습니다.");
       }
     } catch (sendError) {
       showToast("error", sendError.message || "메시지를 발송하지 못했습니다.");

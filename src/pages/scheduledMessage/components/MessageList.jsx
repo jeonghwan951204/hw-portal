@@ -1,5 +1,5 @@
 import StatusPanel from "../../admin/components/StatusPanel";
-import { formatDateTime, formatSchedule } from "../constants";
+import { formatDateTime, formatSchedule, formatTarget } from "../constants";
 import EnabledToggle from "./EnabledToggle";
 
 export default function MessageList({
@@ -29,7 +29,7 @@ export default function MessageList({
               <tr>
                 <th className="px-5 py-3">이름</th>
                 <th className="px-3 py-3">데이터 종류</th>
-                <th className="px-3 py-3">채널</th>
+                <th className="px-3 py-3">발송 대상</th>
                 <th className="px-3 py-3">발송 요일·시각</th>
                 <th className="px-3 py-3">사용</th>
                 <th className="px-3 py-3">마지막 발송</th>
@@ -44,9 +44,16 @@ export default function MessageList({
                     <td className="px-5 py-3 font-semibold text-slate-800">{message.name}</td>
                     <td className="px-3 py-3">{getDataSourceLabel(message.dataSource)}</td>
                     <td className="px-3 py-3">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                        {message.channel}
-                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {(message.targets ?? []).map((target) => (
+                          <span
+                            key={`${target.platform}:${target.channel}`}
+                            className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600"
+                          >
+                            {formatTarget(target)}
+                          </span>
+                        ))}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">{formatSchedule(message.sendDays, message.sendTime)}</td>
                     <td className="px-3 py-3">

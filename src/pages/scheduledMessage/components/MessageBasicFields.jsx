@@ -11,9 +11,6 @@ export default function MessageBasicFields({
   dataSourcesLoading,
   dataSourcesError,
   selectedDataSource,
-  channelOptions,
-  channelsLoading,
-  channelsError,
   onFieldChange,
   onDataSourceChange,
   onToggleDay,
@@ -60,42 +57,6 @@ export default function MessageBasicFields({
           )}
           {selectedDataSource?.description && (
             <p className="mt-2 text-xs text-slate-500">{selectedDataSource.description}</p>
-          )}
-        </div>
-
-        <div>
-          <label className="block">
-            <span className={LABEL_CLASS}>채널</span>
-            {channelsError ? (
-              <input
-                type="text"
-                value={form.channel}
-                onChange={(event) => onFieldChange("channel", event.target.value)}
-                placeholder="채널 이름"
-                className={INPUT_CLASS}
-              />
-            ) : (
-              <select
-                value={form.channel}
-                onChange={(event) => onFieldChange("channel", event.target.value)}
-                disabled={channelsLoading}
-                className={`${INPUT_CLASS} disabled:bg-slate-50`}
-              >
-                {channelsLoading && <option value={form.channel}>불러오는 중...</option>}
-                {!channelsLoading && channelOptions.map((channel) => (
-                  <option key={channel} value={channel}>{channel}</option>
-                ))}
-              </select>
-            )}
-          </label>
-          {channelsError ? (
-            <p className="mt-2 text-xs text-amber-600">
-              채널 목록을 불러오지 못했습니다. 채널 이름을 직접 입력해주세요.
-            </p>
-          ) : (
-            <p className="mt-2 text-xs text-slate-400">
-              원하는 채널이 없으면 백엔드 담당자에게 추가를 요청해주세요.
-            </p>
           )}
         </div>
 

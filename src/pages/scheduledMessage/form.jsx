@@ -6,9 +6,10 @@ import Toast from "../contract/components/Toast";
 import MessageBasicFields from "./components/MessageBasicFields";
 import PreviewPanel from "./components/PreviewPanel";
 import SettingsFields from "./components/SettingsFields";
+import TargetFields from "./components/TargetFields";
 import TemplateEditor from "./components/TemplateEditor";
 import VariablePanel from "./components/VariablePanel";
-import { useDiscordMessageForm } from "./hooks/useDiscordMessageForm";
+import { useScheduledMessageForm } from "./hooks/useScheduledMessageForm";
 
 function StatusCard({ message, tone = "default", onCancel }) {
   return (
@@ -27,7 +28,7 @@ function StatusCard({ message, tone = "default", onCancel }) {
   );
 }
 
-export default function DiscordMessageFormPage() {
+export default function ScheduledMessageFormPage() {
   const {
     isEdit,
     loading,
@@ -37,13 +38,14 @@ export default function DiscordMessageFormPage() {
     confirmModal,
     onCancel,
     basic,
+    targets,
     template,
     settings,
     variables,
     preview,
     actions,
     onSubmit,
-  } = useDiscordMessageForm();
+  } = useScheduledMessageForm();
 
   if (loading) return <StatusCard message="메시지 정보를 불러오는 중입니다." />;
   if (notFound) return <StatusCard message="수정할 메시지를 찾을 수 없습니다." onCancel={onCancel} />;
@@ -54,12 +56,13 @@ export default function DiscordMessageFormPage() {
       <PageContainer width="form">
         <PageHeader
           title={isEdit ? "메시지 수정" : "새 메시지"}
-          description={isEdit ? "수정 내용은 다음 발송부터 적용됩니다." : "디스코드로 정기 발송할 메시지를 만듭니다."}
+          description={isEdit ? "수정 내용은 다음 발송부터 적용됩니다." : "디스코드·슬랙으로 정기 발송할 메시지를 만듭니다."}
         />
 
         <form onSubmit={onSubmit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="space-y-5">
             <MessageBasicFields {...basic} />
+            <TargetFields {...targets} />
             <TemplateEditor {...template} />
             <SettingsFields {...settings} />
           </div>

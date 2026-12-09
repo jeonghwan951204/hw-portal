@@ -45,7 +45,7 @@ const ADMIN_NAV_ITEM = {
   children: [
     { label: "사이트 관리", to: "/", icon: "globe" },
     { label: "관리자 페이지", to: "/admin", icon: "shield" },
-    { label: "메시지", to: "/admin/discord-messages", icon: "chat" },
+    { label: "메시지", to: "/admin/scheduled-messages", icon: "chat" },
   ],
 };
 
@@ -56,7 +56,7 @@ const filterNavItemsByRole = (items, role) =>
     .filter((item) => item.children.length > 0);
 
 // 현재 경로와 가장 길게 일치하는 메뉴 하나만 활성으로 본다.
-// (/admin/discord-messages 에서 "/admin" 과 "메시지" 가 함께 켜지지 않도록)
+// (/admin/scheduled-messages 에서 "/admin" 과 "메시지" 가 함께 켜지지 않도록)
 const getActiveTo = (pathname, items) =>
   items
     .flatMap((item) => item.children.map((child) => child.to))

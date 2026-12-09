@@ -1,6 +1,6 @@
 import { apiFetch } from "../../../utils/api";
 
-const BASE_PATH = "/api/admin/discord-messages";
+const BASE_PATH = "/api/admin/scheduled-messages";
 
 // 오류 응답 { code, message } 의 message 를 그대로 사용자에게 보여 준다.
 const parseResponse = async (res) => {
@@ -32,34 +32,35 @@ const jsonRequest = (method, body) => ({
   body: JSON.stringify(body),
 });
 
-export const fetchDiscordMessages = async () =>
+export const fetchScheduledMessages = async () =>
   parseResponse(await apiFetch(BASE_PATH));
 
-export const fetchDiscordMessage = async (id) =>
+export const fetchScheduledMessage = async (id) =>
   parseResponse(await apiFetch(`${BASE_PATH}/${id}`));
 
-export const createDiscordMessage = async (payload) =>
+export const createScheduledMessage = async (payload) =>
   parseResponse(await apiFetch(BASE_PATH, jsonRequest("POST", payload)));
 
 // 수정 내용은 다음 발송부터 적용된다.
-export const updateDiscordMessage = async (id, payload) =>
+export const updateScheduledMessage = async (id, payload) =>
   parseResponse(await apiFetch(`${BASE_PATH}/${id}`, jsonRequest("PUT", payload)));
 
-export const deleteDiscordMessage = async (id) =>
+export const deleteScheduledMessage = async (id) =>
   parseResponse(await apiFetch(`${BASE_PATH}/${id}`, { method: "DELETE" }));
 
-// 실제 채널로 바로 발송 → { sent, content, skippedReason }
-export const sendDiscordMessage = async (id) =>
+// 모든 발송 대상으로 바로 발송 → { sent, content, skippedReason, targets: [{ platform, channel, sent, error }] }
+export const sendScheduledMessage = async (id) =>
   parseResponse(await apiFetch(`${BASE_PATH}/${id}/send`, { method: "POST" }));
 
-// 저장 전 미리보기 (발송 안 함) → { content, length, exceedsLimit }
-export const previewDiscordMessage = async (payload) =>
+// 저장 전 미리보기 (발송 안 함). payload.platforms 로 글자 수 제한을 확인할 메신저를 넘긴다.
+// → { content, length, maxLength, exceedsLimit }
+export const previewScheduledMessage = async (payload) =>
   parseResponse(await apiFetch(`${BASE_PATH}/preview`, jsonRequest("POST", payload)));
 
 // [{ type, label, description, defaultContent, defaultSettings, variables }]
 export const fetchDataSources = async () =>
   parseResponse(await apiFetch(`${BASE_PATH}/data-sources`));
 
-// ["default", "contract"]
+// [{ platform, label, maxLength, channels: ["default"], available }]. available 이 false 면 채널 목록 조회 실패
 export const fetchChannels = async () =>
   parseResponse(await apiFetch(`${BASE_PATH}/channels`));

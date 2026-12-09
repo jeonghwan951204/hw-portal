@@ -1,5 +1,3 @@
-const DISCORD_MESSAGE_LIMIT = 2000;
-
 export default function PreviewPanel({ loading, result, error, onPreview }) {
   const isEmpty = result && !result.content;
 
@@ -31,11 +29,11 @@ export default function PreviewPanel({ loading, result, error, onPreview }) {
       {result && !isEmpty && (
         <div className="mt-4 space-y-2">
           <p className={`text-xs font-semibold ${result.exceedsLimit ? "text-red-600" : "text-slate-500"}`}>
-            {Number(result.length ?? result.content.length).toLocaleString()} / {DISCORD_MESSAGE_LIMIT.toLocaleString()}자
+            {Number(result.length ?? result.content.length).toLocaleString()} / {Number(result.maxLength).toLocaleString()}자
           </p>
           {result.exceedsLimit && (
             <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
-              디스코드 메시지 최대 길이(2,000자)를 넘었습니다. 템플릿을 줄여주세요.
+              고른 메신저의 메시지 최대 길이({Number(result.maxLength).toLocaleString()}자)를 넘었습니다. 템플릿을 줄여주세요.
             </p>
           )}
           <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-50 px-4 py-3 font-mono text-xs leading-5 text-slate-700">

@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import KakaoInAppBrowserGuard from "./components/KakaoInAppBrowserGuard";
 import RequireAuth from "./components/RequireAuth";
 import AppLayout from "./components/AppLayout";
+import AppUpdateWatcher from "./components/AppUpdateWatcher";
 import SignupPage from "./pages/SignupPage";
 import PriceManagement from "./pages/priceManagement";
 import LmePage from "./pages/price";
@@ -16,8 +17,8 @@ import ContractListPage from "./pages/contract";
 import ContractDetailPage from "./pages/contract/detail";
 import ContractFormPage from "./pages/contract/form";
 import AdminPage from "./pages/admin";
-import DiscordMessagePage from "./pages/discordMessage";
-import DiscordMessageFormPage from "./pages/discordMessage/form";
+import ScheduledMessagePage from "./pages/scheduledMessage";
+import ScheduledMessageFormPage from "./pages/scheduledMessage/form";
 import TransactionListPage from "./pages/transaction";
 import TransactionRegisterPage from "./pages/transaction/form";
 
@@ -25,6 +26,7 @@ export default function App() {
   return (
     <KakaoInAppBrowserGuard>
       <BrowserRouter>
+        <AppUpdateWatcher />
         <Routes>
           {/* 로그인 페이지는 더 이상 사용하지 않음 (공유링크 가입으로 대체) */}
           <Route path="/signup" element={<SignupPage />} />
@@ -49,9 +51,9 @@ export default function App() {
             <Route path="/contract/:id" element={<ContractDetailPage />} />
             <Route path="/contract/:id/edit" element={<ContractFormPage />} />
             <Route path="/admin" element={<RequireAuth roles={["ADMIN"]}><AdminPage /></RequireAuth>} />
-            <Route path="/admin/discord-messages" element={<RequireAuth roles={["ADMIN"]}><DiscordMessagePage /></RequireAuth>} />
-            <Route path="/admin/discord-messages/new" element={<RequireAuth roles={["ADMIN"]}><DiscordMessageFormPage /></RequireAuth>} />
-            <Route path="/admin/discord-messages/:id/edit" element={<RequireAuth roles={["ADMIN"]}><DiscordMessageFormPage /></RequireAuth>} />
+            <Route path="/admin/scheduled-messages" element={<RequireAuth roles={["ADMIN"]}><ScheduledMessagePage /></RequireAuth>} />
+            <Route path="/admin/scheduled-messages/new" element={<RequireAuth roles={["ADMIN"]}><ScheduledMessageFormPage /></RequireAuth>} />
+            <Route path="/admin/scheduled-messages/:id/edit" element={<RequireAuth roles={["ADMIN"]}><ScheduledMessageFormPage /></RequireAuth>} />
           </Route>
         </Routes>
       </BrowserRouter>

@@ -1,6 +1,31 @@
-export const LIST_PATH = "/admin/discord-messages";
+export const LIST_PATH = "/admin/scheduled-messages";
 
-export const DEFAULT_CHANNEL = "default";
+// 채널 목록 API 가 실패했을 때 쓰는 메신저 목록. 이때는 채널 이름을 직접 입력한다.
+export const FALLBACK_MESSENGERS = [
+  { platform: "DISCORD", label: "디스코드", maxLength: 2000, channels: [], available: false },
+  { platform: "SLACK", label: "슬랙", maxLength: 40000, channels: [], available: false },
+];
+
+// 새 메시지의 기본 발송 대상
+export const DEFAULT_TARGETS = [{ platform: "DISCORD", channel: "default" }];
+
+export const getPlatformLabel = (platform, messengers = FALLBACK_MESSENGERS) =>
+  messengers.find((messenger) => messenger.platform === platform)?.label ??
+  FALLBACK_MESSENGERS.find((messenger) => messenger.platform === platform)?.label ??
+  platform;
+
+// { platform, channel } → "디스코드 #default"
+export const formatTarget = (target, messengers) =>
+  `${target.platformLabel ?? getPlatformLabel(target.platform, messengers)} #${target.channel}`;
+
+export const isSameTarget = (a, b) => a.platform === b.platform && a.channel === b.channel;
+
+// 채널 이름은 서버와 같은 규칙으로 정리한다 (공백 제거, 소문자).
+export const normalizeChannel = (channel) => String(channel ?? "").trim().toLowerCase();
+
+// 응답의 발송 대상 → 요청용 { platform, channel }
+export const toTargetRequests = (targets = []) =>
+  targets.map(({ platform, channel }) => ({ platform, channel }));
 
 export const DAYS = [
   { value: "MONDAY", label: "월" },
@@ -88,7 +113,7 @@ export const formatDateTime = (value) => {
 export const toRequestBody = (message) => ({
   name: message.name,
   dataSource: message.dataSource,
-  channel: message.channel,
+  targets: toTargetRequests(message.targets),
   content: message.content,
   settings: message.settings ?? {},
   sendTime: toTimeInput(message.sendTime),
