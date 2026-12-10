@@ -41,6 +41,9 @@ export const DAYS = [
 export const SETTING_LABELS = {
   exportExchangeRates: "수출 기준 환율 (원/USD)",
   exportPriceDeduction: "수출 차감액 (원/kg)",
+  itemName: "품목 이름 (품목 관리의 정식 이름)",
+  currency: "통화 코드 (예: USD)",
+  days: "조회 일수 (오늘 포함, 달력 기준)",
 };
 
 export const getSettingLabel = (key) => SETTING_LABELS[key] ?? key;
