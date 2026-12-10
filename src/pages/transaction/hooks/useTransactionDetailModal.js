@@ -383,9 +383,9 @@ export function useTransactionDetailModal(transactionId, onChanged, onDeleted) {
     acceptedMissing: accepted.missing,
     actualDeliveryWeightKg: actualDelivery.total,
     actualDeliveryMissing: actualDelivery.missing,
-    // 거래 헤더(거래처·입출고 구분·거래일) 수정 — 결제 완료 전 진행 중 거래만
+    // 거래 헤더(거래처·입출고 구분·거래일) 수정 — 결제상태와 관계없이 가능하고 합쳐진 거래만 막는다(입출고 구분은 미결제만)
     header: {
-      editable,
+      editable: Boolean(current) && current.transactionStatus !== "MERGED",
       editing: headerDraft != null,
       draft: headerDraft,
       companySearch,
