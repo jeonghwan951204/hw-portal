@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useCompanySearch } from "../../contract/hooks/useCompanySearch";
 import { useConfirm } from "../../../hooks/useConfirm";
+import { getRole } from "../../../utils/auth";
 import {
   deleteTransaction,
   fetchTransactionDetail,
@@ -70,6 +71,7 @@ export function useTransactionDetailModal(transactionId, onChanged, onDeleted) {
   const [headerDraft, setHeaderDraft] = useState(null);
   const [headerSaving, setHeaderSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // 확인창 하나를 거래 삭제와 결제 완료 해제가 함께 쓴다
   const { confirm, confirmModal: deleteConfirm } = useConfirm();
   // 버전 충돌 후 다시 불러와도 안내가 남도록 거래 ID 와 함께 보관한다(다른 거래를 열면 보이지 않음)
   const [headerErrorState, setHeaderErrorState] = useState(null);
@@ -115,6 +117,10 @@ export function useTransactionDetailModal(transactionId, onChanged, onDeleted) {
   const isWeighing = current?.transactionOrigin === "WEIGHING";
   // 결제 완료(마감) 전 진행 중 거래만 항목·결제정보를 수정할 수 있다
   const editable = Boolean(current) && current.paymentStatus !== "PAID" && current.transactionStatus === "OPEN";
+
+  // 결제 완료(마감) 거래는 관리자만 결제상태를 되돌릴 수 있다(결제 완료 해제)
+  const closed = Boolean(current) && current.paymentStatus === "PAID" && current.transactionStatus === "CLOSED";
+  const reopenable = closed && getRole() === "ADMIN";
 
   // 정산 줄(품목 나누기·반품)은 진행 중인 매출 계근 거래에서만 편집한다
   const settlementEditable = editable && isSale && isWeighing;
@@ -305,6 +311,20 @@ export function useTransactionDetailModal(transactionId, onChanged, onDeleted) {
       setPaymentError("적용 단가가 없는 출고 항목이 있어 결제 완료로 저장할 수 없습니다.");
       return;
     }
+    if (reopenable && payment.paymentStatus !== "PAID") {
+      const ok = await confirm({
+        title: `거래 #${current.transactionId} 결제 완료 해제`,
+        message: [
+          `결제상태를 ${PAYMENT_STATUS_LABELS[payment.paymentStatus] ?? payment.paymentStatus}(으)로 바꾸고 거래를 다시 진행 중으로 엽니다.`,
+          "마감 때 고정한 금액이 지워지고, 현재 계근·적용 단가 기준으로 다시 계산되어 총 금액과 통계가 바뀔 수 있습니다.",
+          "계약 거래와 연결된 거래면 계약 화면에서도 같은 결제상태로 보입니다(입금 정보는 남습니다).",
+        ].join("\n"),
+        confirmLabel: "결제 완료 해제",
+        cancelLabel: "취소",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     setSaving(true);
     setPaymentError("");
     try {
@@ -452,7 +472,8 @@ export function useTransactionDetailModal(transactionId, onChanged, onDeleted) {
     },
     payment: {
       ...payment,
-      editable,
+      editable: editable || reopenable,
+      reopenable,
       saving,
       error: paymentError,
       statusOptions: PAYMENT_STATUS_OPTIONS,

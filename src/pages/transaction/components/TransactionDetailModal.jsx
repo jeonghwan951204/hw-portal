@@ -104,7 +104,7 @@ function HeaderEditForm({ detail, header }) {
   );
 }
 
-// 결제정보 — 결제 완료 전에는 수정, 결제 완료(마감) 후에는 읽기 전용
+// 결제정보 — 결제 완료 전에는 수정, 결제 완료(마감) 후에는 읽기 전용(관리자는 결제 완료 해제 가능)
 function PaymentSection({ detail, payment }) {
   if (!payment.editable) {
     return (
@@ -140,7 +140,11 @@ function PaymentSection({ detail, payment }) {
         </button>
       </div>
       {payment.error && <p className="mt-2 text-sm text-red-600">{payment.error}</p>}
-      <p className="mt-2 text-xs text-slate-400">결제 완료로 저장하면 거래가 마감되어 이후에는 결제정보를 수정할 수 없습니다.</p>
+      <p className="mt-2 text-xs text-slate-400">
+        {payment.reopenable
+          ? "관리자: 결제상태를 미결제·부가세 결제로 바꿔 저장하면 결제 완료가 해제되고 거래가 다시 진행 중이 됩니다."
+          : "결제 완료로 저장하면 거래가 마감되어 이후에는 관리자만 결제상태를 되돌릴 수 있습니다."}
+      </p>
     </div>
   );
 }
