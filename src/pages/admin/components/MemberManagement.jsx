@@ -1,5 +1,5 @@
 import Pagination from "../../../components/Pagination";
-import { formatDateTime, getRoleLabel, ROLES } from "../constants";
+import { formatDateTime, getRoleLabel, RETURN_LINK_VALID_HOURS, ROLES } from "../constants";
 import StatusPanel from "./StatusPanel";
 
 export default function MemberManagement({
@@ -15,6 +15,11 @@ export default function MemberManagement({
   onReset,
   onRoleChange,
   onDelete,
+  onCreateReturnLink,
+  returnLink,
+  onCloseReturnLink,
+  onCopy,
+  copyMessage,
   busyId,
   pagination,
 }) {
@@ -24,6 +29,7 @@ export default function MemberManagement({
         <h2 className="text-xl font-bold text-slate-900">회원 관리</h2>
         <p className="mt-1 text-sm text-slate-500">
           가입한 회원을 검색하고 권한을 변경하거나 삭제할 수 있습니다.
+          브라우저 기록을 지워 접속이 끊긴 회원에게는 재접속 링크를 보내주세요.
         </p>
       </div>
 
@@ -66,6 +72,41 @@ export default function MemberManagement({
           </button>
         </div>
       </form>
+
+      {returnLink && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-emerald-700">
+              &apos;{returnLink.memberName}&apos; 회원의 재접속 링크가 발급되었습니다
+              ({RETURN_LINK_VALID_HOURS}시간 동안 1회 사용)
+            </p>
+            <input
+              readOnly
+              value={returnLink.url}
+              onFocus={(event) => event.target.select()}
+              aria-label="발급된 재접속 링크"
+              className="mt-1 w-full bg-transparent text-sm text-emerald-900 outline-none"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={!returnLink.url}
+              onClick={() => onCopy(returnLink.url)}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
+            >
+              복사
+            </button>
+            <button
+              type="button"
+              onClick={onCloseReturnLink}
+              className="rounded-lg border border-emerald-200 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
@@ -129,6 +170,14 @@ export default function MemberManagement({
                           <button
                             type="button"
                             disabled={isBusy}
+                            onClick={() => onCreateReturnLink(member)}
+                            className="h-9 whitespace-nowrap rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                          >
+                            재접속 링크
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
                             onClick={() => onDelete(member)}
                             className="h-9 rounded-lg border border-red-200 px-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                           >
@@ -144,6 +193,12 @@ export default function MemberManagement({
           </div>
         )}
       </div>
+
+      {copyMessage && (
+        <div role="status" className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-xl">
+          {copyMessage}
+        </div>
+      )}
 
       <Pagination {...pagination} />
     </section>

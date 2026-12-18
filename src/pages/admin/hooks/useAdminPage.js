@@ -7,7 +7,13 @@ import {
   fetchShareLinks,
   updateMemberRole,
 } from "../api/adminApi";
-import { getMinimumExpiry, PAGE_SIZE } from "../constants";
+import {
+  getMinimumExpiry,
+  getReturnLinkExpiry,
+  LINK_TYPES,
+  PAGE_SIZE,
+  RETURN_LINK_VALID_HOURS,
+} from "../constants";
 
 const getPageData = (data) => ({
   content: data?.content ?? data?.items ?? data ?? [],
@@ -29,6 +35,8 @@ export const useAdminPage = () => {
   const [nameInput, setNameInput] = useState("");
   const [roleInput, setRoleInput] = useState("");
   const [memberFilters, setMemberFilters] = useState({ keyword: "", role: "" });
+  // 방금 발급한 재접속 링크: { memberName, url }
+  const [returnLink, setReturnLink] = useState(null);
 
   const [shareLinks, setShareLinks] = useState([]);
   const [linkPage, setLinkPage] = useState(1);
@@ -157,6 +165,36 @@ export const useAdminPage = () => {
     }
   };
 
+  const handleCreateReturnLink = async (member) => {
+    const ok = await confirm({
+      title: "재접속 링크 발급",
+      message:
+        `'${member.name}' 회원의 재접속 링크를 발급하시겠습니까?\n` +
+        `링크는 ${RETURN_LINK_VALID_HOURS}시간 동안 한 번만 쓸 수 있습니다.\n` +
+        "이미 로그인한 다른 기기는 로그아웃되지 않습니다.",
+      confirmLabel: "발급",
+    });
+    if (!ok) return;
+
+    setMemberBusyId(member.id);
+    setMemberError("");
+    setReturnLink(null);
+    try {
+      const data = await createShareLink({
+        type: LINK_TYPES.RETURN,
+        targetMemberId: member.id,
+        path: "/",
+        role: member.role,
+        expiredDt: getReturnLinkExpiry(),
+      });
+      setReturnLink({ memberName: member.name, url: getShareUrl(data ?? {}) });
+    } catch {
+      setMemberError("재접속 링크를 발급하지 못했습니다.");
+    } finally {
+      setMemberBusyId(null);
+    }
+  };
+
   const handleLinkFormChange = (field, value) => {
     setLinkForm((current) => ({ ...current, [field]: value }));
     setCreatedLink("");
@@ -180,7 +218,7 @@ export const useAdminPage = () => {
     setLinkSubmitting(true);
     try {
       const data = await createShareLink({
-        type: "SIGNUP",
+        type: LINK_TYPES.SIGNUP,
         path,
         role: linkForm.role,
         expiredDt: linkForm.expiredDt,
@@ -234,6 +272,11 @@ export const useAdminPage = () => {
       onReset: handleMemberReset,
       onRoleChange: handleRoleChange,
       onDelete: handleMemberDelete,
+      onCreateReturnLink: handleCreateReturnLink,
+      returnLink,
+      onCloseReturnLink: () => setReturnLink(null),
+      onCopy: handleCopy,
+      copyMessage,
       busyId: memberBusyId,
       pagination: {
         totalPages: memberTotalPages,

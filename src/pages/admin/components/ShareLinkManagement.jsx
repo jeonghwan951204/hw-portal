@@ -1,5 +1,5 @@
 import Pagination from "../../../components/Pagination";
-import { formatDateTime, getRoleLabel, ROLES } from "../constants";
+import { formatDateTime, getLinkTypeLabel, getRoleLabel, LINK_TYPES, ROLES } from "../constants";
 import StatusPanel from "./StatusPanel";
 
 export default function ShareLinkManagement({
@@ -24,6 +24,7 @@ export default function ShareLinkManagement({
         <h2 className="text-xl font-bold text-slate-900">공유링크 관리</h2>
         <p className="mt-1 text-sm text-slate-500">
           가입 후 이동할 경로와 회원 권한, 링크 만료기한을 지정합니다.
+          재접속 링크는 회원 관리 탭에서 회원별로 발급합니다.
         </p>
       </div>
 
@@ -125,31 +126,47 @@ export default function ShareLinkManagement({
               const url = getShareUrl(link);
               const expired = link.expired === true ||
                 (link.expiredDt && new Date(link.expiredDt).getTime() < Date.now());
+              const isReturn = link.type === LINK_TYPES.RETURN;
+              const used = link.used === true;
+              const statusLabel = used ? "사용됨" : expired ? "만료" : "사용 가능";
 
               return (
                 <div key={link.id} className="grid gap-4 px-5 py-4 lg:grid-cols-[1.5fr_0.8fr_1fr_auto] lg:items-center">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-800">{url || "-"}</p>
-                    <p className="mt-1 text-xs text-slate-400">접속 경로 {link.path ?? "/"}</p>
+                    <div className="flex items-center gap-2">
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        isReturn ? "bg-amber-50 text-amber-700" : "bg-blue-50 text-blue-700"
+                      }`}>
+                        {getLinkTypeLabel(link.type)}
+                      </span>
+                      <p className="truncate text-sm font-semibold text-slate-800">{url || "-"}</p>
+                    </div>
+                    <p className="mt-1 truncate text-xs text-slate-400">
+                      {isReturn
+                        ? `대상 회원 ID ${link.targetMemberId ?? "-"}`
+                        : `접속 경로 ${link.path ?? "/"}`}
+                    </p>
                   </div>
                   <div>
-                    <p className="text-xs text-slate-400">가입 권한</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-700">{getRoleLabel(link.role)}</p>
+                    <p className="text-xs text-slate-400">{isReturn ? "사용 일시" : "가입 권한"}</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-700">
+                      {isReturn ? formatDateTime(link.usedAt) : getRoleLabel(link.role)}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs text-slate-400">만료기한</p>
                     <div className="mt-1 flex items-center gap-2">
                       <p className="text-sm text-slate-700">{formatDateTime(link.expiredDt)}</p>
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                        expired ? "bg-slate-100 text-slate-500" : "bg-emerald-50 text-emerald-700"
+                        used || expired ? "bg-slate-100 text-slate-500" : "bg-emerald-50 text-emerald-700"
                       }`}>
-                        {expired ? "만료" : "사용 가능"}
+                        {statusLabel}
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
-                    disabled={!url}
+                    disabled={!url || used}
                     onClick={() => onCopy(url)}
                     className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
                   >
