@@ -1,0 +1,11 @@
+{
+  "name": "차량 운송확인증",
+  "short_name": "운송확인",
+  "lang": "ko",
+  "start_url": "/tablet",
+  "scope": "/tablet",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "icons": [{ "src": "/favicon.svg", "type": "image/svg+xml", "sizes": "any" }]
+}

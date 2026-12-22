@@ -14,6 +14,7 @@ import {
   settlementDiffToneOf,
 } from "../constants";
 import { Badge, DirectionBadge, MappedName, OriginBadge, PaymentBadge, TransactionStatusBadge } from "./Badges";
+import Documents from "../../transport/components/Documents";
 import Button from "../../../components/Button";
 import ConfirmModal from "../../../components/ConfirmModal";
 import Modal from "../../../components/Modal";
@@ -534,6 +535,7 @@ export default function TransactionDetailModal({
             </InfoItem>
           </dl>
           <PaymentSection detail={detail} payment={payment} />
+          {detail.transactionOrigin === "WEIGHING" && <Documents trade={detail.transactionId} />}
         </section>
   
         <section className="space-y-2">

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import KakaoInAppBrowserGuard from "./components/KakaoInAppBrowserGuard";
 import RequireAuth from "./components/RequireAuth";
@@ -22,6 +23,12 @@ import ScheduledMessageFormPage from "./pages/scheduledMessage/form";
 import TransactionListPage from "./pages/transaction";
 import TransactionRegisterPage from "./pages/transaction/form";
 
+import Drivers from "./pages/transport/Drivers";
+import TransportDocumentsPage from "./pages/transport/DocumentsPage";
+import Tablets from "./pages/transport/Tablets";
+
+const Tablet = lazy(() => import("./pages/transport/tablet"));
+
 export default function App() {
   return (
     <KakaoInAppBrowserGuard>
@@ -29,6 +36,7 @@ export default function App() {
         <AppUpdateWatcher />
         <Routes>
           {/* 로그인 페이지는 더 이상 사용하지 않음 (공유링크 가입으로 대체) */}
+          <Route path="/tablet" element={<Suspense fallback={<p>태블릿 준비 중…</p>}><Tablet /></Suspense>} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/signup/:linkId" element={<SignupPage />} />
 
@@ -38,7 +46,10 @@ export default function App() {
             <Route path="/lme" element={<LmePage />} />
             <Route path="/notice" element={<NoticePage />} />
             <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/drivers" element={<Drivers />} />
+            <Route path="/admin/tablets" element={<RequireAuth roles={["ADMIN"]}><Tablets /></RequireAuth>} />
             <Route path="/weighing" element={<WeighingPage />} />
+            <Route path="/transport-documents" element={<TransportDocumentsPage />} />
             <Route path="/transactions" element={<TransactionListPage />} />
             <Route path="/transactions/new" element={<TransactionRegisterPage />} />
             <Route path="/companies" element={<CompaniesPage />} />

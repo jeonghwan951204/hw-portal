@@ -1,3 +1,4 @@
+import Documents from "../../transport/components/Documents";
 import Button from "../../../components/Button";
 import { formatAmount, formatDateTime, formatNumber, formatUnitPrice, formatWeight } from "../constants";
 
@@ -20,6 +21,7 @@ export default function WeighingDetail({
   return (
     <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
       <p className="text-xs font-bold text-blue-600">계근 상세정보</p>
+      <Documents record={weighing.id} />
       <dl className="mt-2 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
         <DetailItem label="1차 계량">{formatDateTime(weighing.firstWeighedAt)}</DetailItem>
         <DetailItem label="1차 중량">{formatWeight(weighing.firstWeight)}</DetailItem>

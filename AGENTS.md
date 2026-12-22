@@ -88,6 +88,8 @@ Routes are declared in [src/App.jsx](src/App.jsx). Feature folders map to backen
 | `/companies`, `/companies/new`, `/companies/:id/edit` | `pages/companies/` | `company` |
 | `/items` | `pages/items/` | `item` |
 | `/admin` | `pages/admin/` | `auth/admin` (members, share links) |
+| `/transport-documents`, `/drivers`, `/admin/tablets` | `pages/transport/` | `transport` (saved transport confirmations and weighing links, shared drivers, tablet pairing and member access). Dispatch to a tablet opens from `/weighing`; documents also appear in weighing and transaction details. |
+| `/tablet` | `pages/transport/tablet/` | `transport` device API. Dedicated tablet screen outside `RequireAuth`; authenticates with a device token, not the member token (`apiFetch` skips auth for `/api/transport-device/`). Production builds accept pen input only; the `staging` build also accepts mouse/touch for testing. |
 | `/admin/scheduled-messages/...` | `pages/scheduledMessage/` | `messages/scheduled` (scheduled messages to Discord/Slack) |
 | `/notice`, `/documents` | `NoticePage.jsx`, `DocumentsPage.jsx` | — |
 | `/signup`, `/signup/:linkId` | `SignupPage.jsx` | `auth` |

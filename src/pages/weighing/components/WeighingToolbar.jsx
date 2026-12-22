@@ -1,4 +1,4 @@
-function SearchField({ label, value, placeholder, onChange }) {
+export function SearchField({ label, value, placeholder, onChange }) {
   return (
     <label className="min-w-0 flex-1">
       <span className="mb-1.5 block text-xs font-semibold text-slate-500">{label}</span>
@@ -25,7 +25,7 @@ function SearchField({ label, value, placeholder, onChange }) {
   );
 }
 
-function SegmentedFilter({ label, value, options, onChange }) {
+export function SegmentedFilter({ label, value, options, onChange }) {
   return (
     <fieldset>
       <legend className="mb-1.5 text-xs font-semibold text-slate-500">{label}</legend>

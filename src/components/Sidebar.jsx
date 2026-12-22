@@ -3,6 +3,8 @@ import { getRole } from "../utils/auth";
 
 // 메뉴 아이콘 (heroicons outline 경로)
 const ICON_PATHS = {
+  users: "M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21v-2a8 6 0 0 1 16 0v2H3ZM18 4a4 4 0 0 1 0 7m1 3q4 1 4 6",
+  tablet: "M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm5 17h2",
   chart: "M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z",
   document: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z",
   building: "M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4",
@@ -27,6 +29,7 @@ const NAV_ITEMS = [
     label: "운영",
     children: [
       { label: "거래처관리", to: "/companies", icon: "building" },
+      { label: "기사관리", to: "/drivers", icon: "users" },
       { label: "품목관리", to: "/items", icon: "cube" },
     ],
   },
@@ -34,6 +37,7 @@ const NAV_ITEMS = [
     label: "입출고",
     children: [
       { label: "계근조회", to: "/weighing", icon: "scale" },
+      { label: "운송확인증 관리", to: "/transport-documents", icon: "document" },
       { label: "거래관리", to: "/transactions", icon: "exchange" },
       { label: "재고관리", to: "/inventory", icon: "archive" },
     ],
@@ -44,6 +48,7 @@ const ADMIN_NAV_ITEM = {
   label: "관리자",
   children: [
     { label: "사이트 관리", to: "/", icon: "globe" },
+    { label: "태블릿관리", to: "/admin/tablets", icon: "tablet" },
     { label: "관리자 페이지", to: "/admin", icon: "shield" },
     { label: "메시지", to: "/admin/scheduled-messages", icon: "chat" },
   ],

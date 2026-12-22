@@ -82,6 +82,8 @@ const withAuthHeader = (options, token) => {
 export const apiFetch = async (path, options = {}) => {
   const url = `${BASE_URL}${path}`;
 
+  // 전용 태블릿은 회원 토큰과 갱신 절차를 공유하지 않는다.
+  if (path.startsWith("/api/transport-device/")) return fetch(url, options);
   let res = await fetch(url, withAuthHeader(options, getAccessToken()));
   let errorCode = res.status === 401 ? await getErrorCode(res) : null;
 
