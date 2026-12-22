@@ -28,6 +28,7 @@ const NAV_ITEMS = [
   {
     label: "운영",
     children: [
+      { label: "공지사항", to: "/notice", icon: "document" },
       { label: "거래처관리", to: "/companies", icon: "building" },
       { label: "기사관리", to: "/drivers", icon: "users" },
       { label: "품목관리", to: "/items", icon: "cube" },

@@ -1,0 +1,60 @@
+.notice-content {
+  overflow-x: auto;
+  color: var(--color-slate-900);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.notice-content :is(p, h2, h3, ul, ol, table) {
+  margin-block: 0.65em;
+}
+
+.notice-content > :first-child {
+  margin-top: 0;
+}
+
+.notice-content h2 {
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
+.notice-content h3 {
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+.notice-content ul {
+  list-style: disc;
+  padding-inline-start: 1.5em;
+}
+
+.notice-content ol {
+  list-style: decimal;
+  padding-inline-start: 1.5em;
+}
+
+.notice-content table {
+  border-collapse: collapse;
+}
+
+.notice-content :is(td, th) {
+  min-width: 5rem;
+  border: 1px solid var(--color-slate-300);
+  padding: 0.35em 0.6em;
+  vertical-align: top;
+}
+
+.notice-content th {
+  background: var(--color-slate-50);
+  text-align: start;
+}
+
+.notice-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.notice-editor img {
+  cursor: default;
+}

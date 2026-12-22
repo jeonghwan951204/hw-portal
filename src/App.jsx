@@ -7,7 +7,7 @@ import AppUpdateWatcher from "./components/AppUpdateWatcher";
 import SignupPage from "./pages/SignupPage";
 import PriceManagement from "./pages/priceManagement";
 import LmePage from "./pages/price";
-import NoticePage from "./pages/NoticePage";
+import NoticePage, { NoticeDetailPage, NoticeFormPage } from "./pages/notice";
 import InventoryPage from "./pages/inventory";
 import WeighingPage from "./pages/weighing";
 import CompaniesPage from "./pages/companies";
@@ -45,6 +45,9 @@ export default function App() {
             <Route path="/" element={<PriceManagement />} />
             <Route path="/lme" element={<LmePage />} />
             <Route path="/notice" element={<NoticePage />} />
+            <Route path="/notice/:id" element={<NoticeDetailPage />} />
+            <Route path="/notice/new" element={<NoticeFormPage />} />
+            <Route path="/notice/:id/edit" element={<NoticeFormPage />} />
             <Route path="/inventory" element={<InventoryPage />} />
             <Route path="/drivers" element={<Drivers />} />
             <Route path="/admin/tablets" element={<RequireAuth roles={["ADMIN"]}><Tablets /></RequireAuth>} />
