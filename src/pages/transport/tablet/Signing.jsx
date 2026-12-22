@@ -93,6 +93,19 @@ export default function Signing({ model: m, job }) {
     };
   }, [auth, path, ink, retry, job.needsName]);
 
+  // 화면이 꺼졌다 켜지면 안드로이드 Chrome이 canvas 그림을 비울 수 있다.
+  // 다시 보이거나 canvas가 복구되면 양식을 다시 불러와 그리고, 작성 중인 필기는 그대로 다시 그린다.
+  useEffect(() => {
+    const redraw = () => { if (!document.hidden) setRetry(n => n + 1); };
+    const canvases = [paper.current, layer.current];
+    document.addEventListener("visibilitychange", redraw);
+    canvases.forEach(canvas => canvas?.addEventListener("contextrestored", redraw));
+    return () => {
+      document.removeEventListener("visibilitychange", redraw);
+      canvases.forEach(canvas => canvas?.removeEventListener("contextrestored", redraw));
+    };
+  }, []);
+
   // 한 번에 한 요청만 보내 늦게 끝난 이전 저장이 최신 필기를 덮지 않게 한다.
   useEffect(() => {
     let stopped = false, pending = false, saved = changed.current;
