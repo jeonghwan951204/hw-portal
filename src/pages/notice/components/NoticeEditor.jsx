@@ -64,6 +64,7 @@ export default function NoticeEditor({ editor, disabled }) {
             </div>
           ))}
         </dl>
+        <p>목록의 다음 줄에서 <kbd>Tab</kbd>을 누르면 하위 항목이 되고, <kbd>Shift+Tab</kbd>을 누르면 한 단계 올라갑니다.</p>
         <details>
           <summary className="w-fit cursor-pointer font-medium text-blue-700">표 문법 예시</summary>
           <pre className="mt-1 w-fit max-w-full overflow-x-auto rounded bg-white px-2 py-1 text-slate-800"><code>{"| 품목 | 수량 |\n| --- | --- |\n| 구리 | 3 |"}</code></pre>

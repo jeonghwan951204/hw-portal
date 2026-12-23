@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { renderNoticeMarkdown } from "../utils/markdown";
+import { LIST_INDENT, noticeListItem, renderNoticeMarkdown } from "../utils/markdown";
 import { imageMarkdown, readNoticeSource } from "../utils/noticeSource";
 
 const MAX_IMAGES = 5;
@@ -122,6 +122,36 @@ export function useNoticeEditor(initialHtml) {
     insertImages(images);
   }
 
+  function onKeyDown(event) {
+    if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+    const input = event.currentTarget;
+    const { selectionStart, selectionEnd } = input;
+    const lineStart = selectionStart === 0 ? 0 : source.lastIndexOf("\n", selectionStart - 1) + 1;
+    const nextBreak = source.indexOf("\n", lineStart);
+    const lineEnd = nextBreak < 0 ? source.length : nextBreak;
+    if (selectionEnd > lineEnd) return;
+
+    const line = source.slice(lineStart, lineEnd);
+    const item = noticeListItem(line);
+    const previousLineStart = lineStart <= 1 ? 0 : source.lastIndexOf("\n", lineStart - 2) + 1;
+    const previousItem = lineStart > 0 ? noticeListItem(source.slice(previousLineStart, lineStart - 1)) : null;
+    if (!item) {
+      if (line.trim() || !previousItem || event.shiftKey) return;
+      event.preventDefault();
+      const marker = previousItem.tag === "ol" ? "1. " : "- ";
+      input.setRangeText(" ".repeat(previousItem.indent) + LIST_INDENT + marker, lineStart, lineEnd, "end");
+      setSource(input.value);
+      return;
+    }
+    if (event.shiftKey ? item.indent === 0 : !previousItem || item.indent > previousItem.indent) return;
+
+    event.preventDefault();
+    const indent = event.shiftKey ? Math.max(0, item.indent - LIST_INDENT.length) : previousItem.indent + LIST_INDENT.length;
+    const whitespace = " ".repeat(indent);
+    input.setRangeText(whitespace, lineStart, lineStart + item.whitespace.length, "preserve");
+    setSource(input.value);
+  }
+
   function readContent() {
     const { bodyHtml, files, hasContent } = rendered;
     return { bodyHtml, files, hasContent };
@@ -129,6 +159,6 @@ export function useNoticeEditor(initialHtml) {
 
   return {
     inputRef, source, setSource, previewHtml: rendered.previewHtml, editorError,
-    formatSelection, insertTable, insertImages, onPaste, readContent,
+    formatSelection, insertTable, insertImages, onPaste, onKeyDown, readContent,
   };
 }

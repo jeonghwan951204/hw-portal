@@ -1,4 +1,4 @@
-import { IMAGE_ID } from "./markdown";
+import { IMAGE_ID, LIST_INDENT } from "./markdown";
 
 const INLINE_TAGS = { B: "strong", STRONG: "strong", I: "em", EM: "em", U: "u" };
 
@@ -31,17 +31,36 @@ function inlineSource(nodes) {
   }).reduce((text, part) => text === null || part === null ? null : text + part, "");
 }
 
+function listSource(list, indent = "") {
+  const marker = list.nodeName === "OL" ? "1. " : "- ";
+  const lines = [];
+  for (const item of list.children) {
+    if (item.nodeName !== "LI") return null;
+    const nodes = Array.from(item.childNodes);
+    const firstList = nodes.findIndex((node) => node.nodeName === "UL" || node.nodeName === "OL");
+    const content = inlineSource(firstList < 0 ? nodes : nodes.slice(0, firstList));
+    if (content === null || content.includes("\n")) return null;
+    lines.push(indent + marker + content);
+    if (firstList < 0) continue;
+    for (const child of nodes.slice(firstList)) {
+      if (child.nodeType === Node.TEXT_NODE && !child.textContent.trim()) continue;
+      if (child.nodeName !== "UL" && child.nodeName !== "OL") return null;
+      const nested = listSource(child, indent + LIST_INDENT);
+      if (nested === null) return null;
+      lines.push(nested);
+    }
+  }
+  return lines.join("\n");
+}
+
 function blockSource(node) {
   if (node.nodeType === Node.TEXT_NODE) return escapeBlockStart(inlineSource([node]).trim());
   if (node.nodeType !== Node.ELEMENT_NODE || node.nodeName === "BR") return "";
   if (node.nodeName === "IMG") return inlineSource([node]);
 
   if (node.nodeName === "UL" || node.nodeName === "OL") {
-    const items = Array.from(node.children, (item) => inlineSource(item.childNodes));
-    if (items.length && items.every((text) => text && !text.includes("\n"))) {
-      const prefix = node.nodeName === "UL" ? "- " : "1. ";
-      return items.map((text) => prefix + text).join("\n");
-    }
+    const list = listSource(node);
+    if (list !== null) return list;
   }
 
   if (node.nodeName === "TABLE") {
@@ -68,7 +87,7 @@ function blockSource(node) {
   }
   if (INLINE_TAGS[node.nodeName] && text !== null) return inlineSource([node]);
 
-  // 중첩 목록, 머리글 없는 표처럼 기본 마크다운으로 표현할 수 없는 기존 구조를 보존한다.
+  // 기본 마크다운으로 표현할 수 없는 기존 구조를 보존한다.
   return node.outerHTML.replaceAll("\n", "&#10;").replaceAll("\r", "&#13;");
 }
 

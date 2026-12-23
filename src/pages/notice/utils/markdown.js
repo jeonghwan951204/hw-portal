@@ -1,7 +1,8 @@
 const HTML_CHARACTERS = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
 const INLINE = /\\([\\*_#|!\[\]<>+.)-])|(!\[((?:\\[\\\]|]|[^\]\\\n])*)\]\(([0-9a-f-]{36})\))|(<\/?(?:strong|em|u)>|<br>)|(?<!\*)\*\*([^*\n]+)\*\*(?!\*)|(?<!\w)__([^_\n]+)__(?!\w)|(?<!\*)\*([^*\n]+)\*(?!\*)|(?<!\w)_([^_\n]+)_(?!\w)/g;
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.+)$/;
-const LIST_ITEM = /^ {0,3}([-+*]|\d{1,9}[.)])[ \t]+(.+)$/;
+const LIST_ITEM = /^([ \t]*)([-+*]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
+export const LIST_INDENT = "    ";
 export const IMAGE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const LEGACY_BLOCK = /^<(table|ul|ol|p|div|h2|h3)>.*<\/\1>$/;
 const BODY_TAGS = new Set("p div br b strong i em u h2 h3 ul ol li table thead tbody tr th td img".split(" "));
@@ -66,7 +67,34 @@ function cleanLegacyBlock(html) {
   return template.innerHTML;
 }
 
-const ordered = (marker) => /^\d/.test(marker);
+export function noticeListItem(line) {
+  const match = line?.match(LIST_ITEM);
+  if (!match) return null;
+  const [, whitespace, marker, text = ""] = match;
+  const indent = [...whitespace].reduce((column, character) =>
+    character === "\t" ? column + LIST_INDENT.length - column % LIST_INDENT.length : column + 1, 0);
+  return { whitespace, indent, tag: /^\d/.test(marker) ? "ol" : "ul", text };
+}
+
+function renderList(items) {
+  const levels = [];
+  const html = [];
+  const closeList = () => html.push(`</li></${levels.pop().tag}>`);
+  for (const item of items) {
+    while (levels.length && levels.at(-1).indent > item.indent) closeList();
+    const current = levels.at(-1);
+    if (current?.indent === item.indent && current.tag === item.tag) {
+      html.push("</li><li>");
+    } else {
+      if (current?.indent === item.indent) closeList();
+      levels.push(item);
+      html.push(`<${item.tag}><li>`);
+    }
+    html.push(inline(item.text));
+  }
+  while (levels.length) closeList();
+  return html.join("");
+}
 
 export function renderNoticeMarkdown(markdown) {
   const lines = markdown.split(/\r\n?|\n/);
@@ -93,7 +121,7 @@ export function renderNoticeMarkdown(markdown) {
     }
 
     const heading = line.match(HEADING);
-    const item = line.match(LIST_ITEM);
+    const item = noticeListItem(line);
     const headers = !heading && !item && tableHeader(line, lines[i + 1]);
     if (!heading && !item && !headers) {
       paragraph.push(line);
@@ -106,14 +134,12 @@ export function renderNoticeMarkdown(markdown) {
       const text = heading[2].replace(/[ \t]+#+[ \t]*$/, "").trim();
       blocks.push(`<${tag}>${inline(text)}</${tag}>`);
     } else if (item) {
-      const isOrdered = ordered(item[1]);
-      const tag = isOrdered ? "ol" : "ul";
-      const items = [item[2]];
-      for (let next = lines[i + 1]?.match(LIST_ITEM); next && ordered(next[1]) === isOrdered; next = lines[i + 1]?.match(LIST_ITEM)) {
-        items.push(next[2]);
+      const items = [item];
+      for (let next = noticeListItem(lines[i + 1]); next; next = noticeListItem(lines[i + 1])) {
+        items.push(next);
         i += 1;
       }
-      blocks.push(`<${tag}>${items.map((text) => `<li>${inline(text)}</li>`).join("")}</${tag}>`);
+      blocks.push(renderList(items));
     } else {
       const head = headers.map((cell) => `<th>${inline(cell)}</th>`).join("");
       const rows = [];

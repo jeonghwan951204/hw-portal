@@ -34,6 +34,14 @@
   padding-inline-start: 1.5em;
 }
 
+.notice-content li > :is(ul, ol) {
+  margin-block: 0;
+}
+
+.notice-content li > ul {
+  list-style: circle;
+}
+
 .notice-content table {
   border-collapse: collapse;
 }
