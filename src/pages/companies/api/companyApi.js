@@ -1,4 +1,5 @@
 import { apiFetch } from "../../../utils/api";
+import { uploadStoredFile } from "../../../utils/fileUpload";
 
 const asJson = async (response) => {
   if (!response.ok) {
@@ -163,38 +164,10 @@ export const fetchCompanyForEdit = async (companyId) => {
   return applyPhoneVisibility(detail, summary);
 };
 
-const uploadFile = async (file) => {
-  const prepared = await asJson(
-    await apiFetch("/api/files/uploads", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        originalFilename: file.name,
-        contentType: file.type || "application/octet-stream",
-        fileSize: file.size,
-      }),
-    })
-  );
-  if (!prepared.data?.fileId || !prepared.data?.uploadUrl) {
-    throw new Error(`${file.name} 파일의 업로드 정보를 받지 못했습니다.`);
-  }
-  const { fileId, uploadUrl, requiredHeaders = {} } = prepared.data;
-  const headers = new Headers();
-  Object.entries(requiredHeaders).forEach(([name, values]) => {
-    headers.set(name, Array.isArray(values) ? values.join(",") : values);
-  });
-
-  const uploadResponse = await fetch(uploadUrl, { method: "PUT", headers, body: file });
-  if (!uploadResponse.ok) throw new Error(`${file.name} 파일 업로드에 실패했습니다.`);
-
-  await asJson(await apiFetch(`/api/files/${fileId}/complete`, { method: "POST" }));
-  return fileId;
-};
-
 const resolveFileIds = async (attachments) => {
   const existingIds = attachments.filter((file) => !file.file).map((file) => file.fileId ?? file.id);
   const uploadedIds = await Promise.all(
-    attachments.filter((file) => file.file).map((file) => uploadFile(file.file))
+    attachments.filter((file) => file.file).map((file) => uploadStoredFile(file.file))
   );
   return [...existingIds, ...uploadedIds];
 };

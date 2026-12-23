@@ -14,11 +14,11 @@ import {
   settlementDiffToneOf,
 } from "../constants";
 import { Badge, DirectionBadge, MappedName, OriginBadge, PaymentBadge, TransactionStatusBadge } from "./Badges";
-import Documents from "../../transport/components/Documents";
 import Button from "../../../components/Button";
 import ConfirmModal from "../../../components/ConfirmModal";
 import Modal from "../../../components/Modal";
 import SettlementLinesModal, { SettlementTypeBadge } from "./SettlementLinesModal";
+import TransactionDocuments from "./TransactionDocuments";
 import WeighingMappingModal from "./WeighingMappingModal";
 
 const inputClass =
@@ -423,7 +423,7 @@ function ItemTable({
   );
 }
 
-// 거래 상세 모달 — 1) 거래 요약 + 결제정보, 2) 포함 항목 목록
+// 거래 상세 모달 — 거래 요약과 결제정보, 포함 항목, 거래 문서 순서
 export default function TransactionDetailModal({
   open,
   loading,
@@ -535,13 +535,15 @@ export default function TransactionDetailModal({
             </InfoItem>
           </dl>
           <PaymentSection detail={detail} payment={payment} />
-          {detail.transactionOrigin === "WEIGHING" && <Documents trade={detail.transactionId} />}
         </section>
-  
+
         <section className="space-y-2">
           <h3 className="text-sm font-bold text-slate-700">포함 항목 ({items.rows.length})</h3>
           <ItemTable {...items} />
         </section>
+
+        <TransactionDocuments key={detail.transactionId} transactionId={detail.transactionId}
+          direction={detail.tradeDirection} origin={detail.transactionOrigin} status={detail.transactionStatus} />
       </Modal>
       {/* 상세 모달 위에 겹쳐 뜨도록 뒤에 렌더링한다 */}
       <WeighingMappingModal {...mappingModal} />

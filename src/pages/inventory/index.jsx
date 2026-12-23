@@ -87,13 +87,14 @@ function MovementsTab() {
 
 // 기간 통계 탭 — 기간·자사·거래처·품목별 매입/매출 수량과 평균 단가
 function PeriodTradesTab() {
-  const { toolbar, unmapped, table, weighingModal } = useInventoryPeriodTrades();
+  const { toolbar, unmapped, table, weighingModal, toast } = useInventoryPeriodTrades();
   return (
     <>
       <PeriodTradeToolbar {...toolbar} />
       <UnmappedWarning {...unmapped} />
       <PeriodTradeTable {...table} />
       <PeriodTradeWeighingModal {...weighingModal} />
+      <Toast toast={toast} />
     </>
   );
 }

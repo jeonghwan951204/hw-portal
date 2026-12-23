@@ -1,5 +1,7 @@
+import Button from "../../../components/Button";
 import { formatAveragePrice, formatKg, formatKoreanDate } from "../constants";
 import { formatNumber } from "../../weighing/constants";
+import { periodRowView } from "../utils/periodTradeRows";
 
 const hasQuantity = (stat) => Number(stat?.quantityKg ?? 0) !== 0;
 
@@ -45,11 +47,6 @@ function PriceCell({ stat, label, onOpen }) {
     </td>
   );
 }
-
-const sameStock = (a, b) => Number(a?.openingKg ?? 0) === Number(b?.openingKg ?? 0);
-
-const sameStat = (a, b) =>
-  Number(a?.quantityKg ?? 0) === Number(b?.quantityKg ?? 0) && Number(a?.weighingCount ?? 0) === Number(b?.weighingCount ?? 0);
 
 // 합계 행 아래 총 금액 칸. 단가가 없는 수량은 금액에서 빠지므로 함께 알린다
 function AmountCell({ stat }) {
@@ -108,6 +105,8 @@ export default function PeriodTradeTable({
   onCollapseAll,
   onRetry,
   onOpenWeighings,
+  exporting,
+  onExport,
 }) {
   if (loading) {
     return (
@@ -153,14 +152,21 @@ export default function PeriodTradeTable({
               : "재고는 거래처별로 나뉘지 않아 거래처를 고르면 기초 재고를 표시하지 않습니다."}
           </p>
         </div>
-        {parentIds.size > 0 && (
+        {rows.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={onExpandAll} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50">
-              모두 펼치기
-            </button>
-            <button type="button" onClick={onCollapseAll} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50">
-              모두 접기
-            </button>
+            {parentIds.size > 0 && (
+              <>
+                <button type="button" onClick={onExpandAll} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50">
+                  모두 펼치기
+                </button>
+                <button type="button" onClick={onCollapseAll} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50">
+                  모두 접기
+                </button>
+              </>
+            )}
+            <Button variant="secondary" size="sm" disabled={exporting} onClick={onExport}>
+              {exporting ? "엑셀 생성 중…" : "엑셀 생성"}
+            </Button>
           </div>
         )}
       </div>
@@ -188,19 +194,8 @@ export default function PeriodTradeTable({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((row) => {
-                const key = String(row.itemId);
-                const hasChildren = parentIds.has(key);
-                const collapsed = collapsedIds.has(key);
-                // 하위 품목 행이 아래에 보이면 겹치지 않게 품목 자체 값을, 아니면 하위 포함 합계를 보여준다.
-                // 단 고르지 않은 하위 품목 값이 있으면(품목 선택 조회) 자체 값만으로는 빠지는 값이 생기므로 하위 포함 합계를 둔다
-                const showsOwn = hasChildren && !collapsed && ownExactIds.has(key);
-                const includesSubItems =
-                  !showsOwn &&
-                  (hasChildren ||
-                    !sameStat(row.purchase, row.ownPurchase) ||
-                    !sameStat(row.sale, row.ownSale) ||
-                    (showStock && !sameStock(row.stock, row.ownStock)));
-                const stock = showsOwn ? row.ownStock : row.stock;
+                const { key, hasChildren, collapsed, showsOwn, includesSubItems, label, stock, purchase, sale } =
+                  periodRowView(row, { parentIds, collapsedIds, ownExactIds, showStock });
                 return (
                   <tr key={key} className="hover:bg-slate-50/60">
                     <td className="px-4 py-2">
@@ -229,9 +224,9 @@ export default function PeriodTradeTable({
                     <TradeCells
                       itemId={row.itemId}
                       includeSubItems={!showsOwn}
-                      label={showsOwn ? `${row.itemName}(자체)` : includesSubItems ? `${row.itemName}(하위 포함)` : row.itemName}
-                      purchase={showsOwn ? row.ownPurchase : row.purchase}
-                      sale={showsOwn ? row.ownSale : row.sale}
+                      label={label}
+                      purchase={purchase}
+                      sale={sale}
                       onOpenWeighings={onOpenWeighings}
                     />
                   </tr>

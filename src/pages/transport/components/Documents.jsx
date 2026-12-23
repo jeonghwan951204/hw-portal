@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import Button from "../../../components/Button";
 import ConfirmModal from "../../../components/ConfirmModal";
 import { useConfirm } from "../../../hooks/useConfirm";
@@ -27,8 +28,8 @@ function Pager({ page, count, setPage }) {
 }
 
 // 페이지(운송확인증 관리, 기사관리)는 검색 툴바 카드와 목록 표를 나누고,
-// 계근·거래 상세와 전송 모달에 넣을 때는 한 칸짜리 목록으로 보여준다.
-export default function Documents({ record, trade, pending = false, onLink, refresh = 0, manage = false }) {
+// 거래 상세에서는 파일명 목록, 계근 상세와 전송 모달에서는 문서 요약 목록으로 보여준다.
+export default function Documents({ record, trade, pending = false, onLink, refresh = 0, manage = false, showEmpty = true }) {
   const [file, setFile] = useState(null);
   const [page, setPage] = useState(1);
   const [vehicle, setVehicle] = useState("");
@@ -64,10 +65,13 @@ export default function Documents({ record, trade, pending = false, onLink, refr
     await office("documents/" + doc.id + "?version=" + doc.version, "DELETE");
     changed("운송확인증을 삭제했습니다.");
   });
-  const open = (doc, print) => action.run(async () => {
+  const open = (doc, print, filename) => action.run(async () => {
     const blob = await office("sessions/" + doc.sessionId + "/pdf?mode=" + (print ? "print" : "view"));
-    setFile({url: URL.createObjectURL(blob), title: (print ? "인쇄 미리보기 · " : "운송확인증 · ") + doc.vehicle,
-      download: !print && "운송확인증_" + doc.date + "_" + doc.id + ".pdf"});
+    setFile({
+      url: URL.createObjectURL(blob),
+      title: filename ?? (print ? "인쇄 미리보기 · " : "운송확인증 · ") + doc.vehicle,
+      download: !print && (filename ?? `운송확인증_${doc.date}_${doc.id}.pdf`),
+    });
   });
 
   const actions = doc => <div className="flex flex-wrap justify-end gap-1.5">
@@ -101,8 +105,10 @@ export default function Documents({ record, trade, pending = false, onLink, refr
     </div>
   </section>;
 
+  const preview = file && <Preview file={file} close={() => { URL.revokeObjectURL(file.url); setFile(null); }} />;
+
   const modals = <>
-    {file && <Preview file={file} close={() => { URL.revokeObjectURL(file.url); setFile(null); }} />}
+    {preview}
     {recordEdit && <DocumentRecordsModal doc={recordEdit.doc} attach={recordEdit.attach} onClose={() => {
       setRecordEdit(null);
       reload();
@@ -112,6 +118,39 @@ export default function Documents({ record, trade, pending = false, onLink, refr
     }} />}
     <ConfirmModal {...confirmModal} />
   </>;
+
+  if (trade) {
+    const filenameCounts = new Map();
+    const files = data?.map(doc => {
+      const owner = ownerCompanyLabelOf(doc.templateOwner ?? doc.owner);
+      const basename = `${doc.vehicle}_${owner}`;
+      const count = (filenameCounts.get(basename) ?? 0) + 1;
+      filenameCounts.set(basename, count);
+      const filename = count === 1 ? `${basename}.pdf` : `${basename} (${count}).pdf`;
+      return { doc, filename };
+    });
+
+    return <>
+      {messages}
+      {showEmpty && !data && !error && <p role="status" className="text-slate-500">문서를 불러오는 중입니다.</p>}
+      {showEmpty && files?.length === 0 && <p className="text-slate-500">등록된 문서 없음</p>}
+      {files?.length > 0 && (
+        <ul aria-busy={action.busy}>
+          {files.map(({ doc, filename }) => (
+            <li key={doc.id}>
+              <button type="button" disabled={action.busy} onClick={() => open(doc, false, filename)}
+                className="rounded py-0.5 text-left font-semibold text-blue-600 underline decoration-blue-200 underline-offset-2 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 [overflow-wrap:anywhere]">
+                {filename}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pager page={page} count={data?.length ?? 0} setPage={setPage} />
+      {/* 거래 상세의 스크롤 영역 밖에 PDF 미리보기를 띄운다. */}
+      {preview && createPortal(preview, document.body)}
+    </>;
+  }
 
   if (pageLayout) {
     const empty = pending ? "기사 등록에 동의한 미등록 운송확인증이 없습니다." : vehicle || linked ? "검색 조건에 맞는 문서가 없습니다." : "저장한 운송확인증이 없습니다.";
@@ -177,7 +216,6 @@ export default function Documents({ record, trade, pending = false, onLink, refr
           {doc.templateOwner && " · " + ownerCompanyLabelOf(doc.templateOwner) + " 양식"} · {doc.date}</p>
         <p className="text-xs text-slate-500" title={doc.id}>#{doc.id.slice(0, 8)} · 저장 {fmtTime(doc.savedAt)}
           {doc.recordIds.length ? " · 계근 " + doc.recordIds.join(", ") : " · 계근 미연결"}
-          {trade && doc.matchedIds.length !== doc.recordIds.length && " (이 거래 " + doc.matchedIds.join(", ") + ")"}
           {doc.result === "STAFF" && " · 직원 종료 (기사 미확인)"}</p>
       </div>
       {actions(doc)}

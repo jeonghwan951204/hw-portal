@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { renderNoticeMarkdown } from "../utils/markdown";
+import { imageMarkdown, readNoticeSource } from "../utils/noticeSource";
 
 const MAX_IMAGES = 5;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -14,67 +16,84 @@ function createImageId() {
 }
 
 export function useNoticeEditor(initialHtml) {
-  const editorRef = useRef(null);
-  const selectionRef = useRef(null);
-  const imagesRef = useRef(new Map());
+  const inputRef = useRef(null);
+  const uploadUrlsRef = useRef(new Set());
+  const [initial] = useState(() => readNoticeSource(initialHtml));
+  const [source, setSource] = useState(initial.source);
+  const [uploads, setUploads] = useState(() => new Map());
   const [editorError, setEditorError] = useState("");
 
   useEffect(() => {
-    const editor = editorRef.current;
-    const images = imagesRef.current;
-    editor.innerHTML = initialHtml;
+    const urls = uploadUrlsRef.current;
     return () => {
-      images.forEach(({ url }) => URL.revokeObjectURL(url));
-      images.clear();
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
     };
-  }, [initialHtml]);
+  }, []);
 
-  function rememberSelection() {
-    const selection = window.getSelection();
-    if (selection?.rangeCount && editorRef.current.contains(selection.getRangeAt(0).commonAncestorContainer)) {
-      selectionRef.current = selection.getRangeAt(0).cloneRange();
+  const rendered = useMemo(() => {
+    const bodyHtml = source === initial.source ? initial.bodyHtml : renderNoticeMarkdown(source);
+    const template = document.createElement("template");
+    template.innerHTML = bodyHtml;
+    const imageIds = new Set();
+    const files = new Map();
+    for (const image of template.content.querySelectorAll("img[data-image-id]")) {
+      const id = image.dataset.imageId;
+      imageIds.add(id);
+      const upload = uploads.get(id);
+      const url = upload?.url ?? initial.imageUrls.get(id);
+      if (upload) files.set(id, upload.file);
+      if (url) image.src = url;
     }
+    return {
+      bodyHtml,
+      previewHtml: template.innerHTML,
+      files,
+      imageIds,
+      hasContent: Boolean(template.content.textContent.trim() || imageIds.size),
+    };
+  }, [source, initial, uploads]);
+
+  function replaceSelection(text, { block = false, selectionStart, selectionEnd } = {}) {
+    const input = inputRef.current;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const before = source.slice(0, start);
+    const after = source.slice(end);
+    const prefix = block && before.trim() && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+    const suffix = block && !after.startsWith("\n\n") ? (after.startsWith("\n") ? "\n" : "\n\n") : "";
+    setSource(before + prefix + text + suffix + after);
+    window.requestAnimationFrame(() => {
+      if (inputRef.current !== input) return;
+      input.focus();
+      input.setSelectionRange(
+        start + prefix.length + (selectionStart ?? text.length + suffix.length),
+        start + prefix.length + (selectionEnd ?? text.length + suffix.length),
+      );
+    });
   }
 
-  function command(name, value) {
-    const editor = editorRef.current;
-    editor.focus();
-    const selection = window.getSelection();
-    const remembered = selectionRef.current;
-    if (remembered && editor.contains(remembered.commonAncestorContainer)) {
-      selection.removeAllRanges();
-      selection.addRange(remembered);
-    } else {
-      selection.selectAllChildren(editor);
-      selection.collapseToEnd();
-    }
-
-    document.execCommand(name, false, value);
-    rememberSelection();
+  function formatSelection(marker, placeholder) {
+    const input = inputRef.current;
+    const selected = source.slice(input.selectionStart, input.selectionEnd);
+    const text = selected || placeholder;
+    replaceSelection(marker + text + marker, {
+      selectionStart: marker.length,
+      selectionEnd: marker.length + text.length,
+    });
   }
 
   function insertTable(rows, columns) {
-    const cell = "<td><br></td>";
-    const row = `<tr>${cell.repeat(columns)}</tr>`;
-    command("insertHTML", `<table><tbody>${row.repeat(rows)}</tbody></table><p><br></p>`);
-  }
-
-  function removeTable() {
-    const node = selectionRef.current?.startContainer;
-    const table = (node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement)?.closest("table");
-    if (!table || !editorRef.current.contains(table)) return;
-    const range = document.createRange();
-    range.selectNode(table);
-    selectionRef.current = range;
-    command("delete");
+    const headings = Array.from({ length: columns }, (_, index) => `열 ${index + 1}`);
+    const row = (cells) => `| ${cells.join(" | ")} |`;
+    const lines = [row(headings), row(Array(columns).fill("---")), ...Array(rows - 1).fill(row(Array(columns).fill(" ")))];
+    replaceSelection(lines.join("\n"), { block: true, selectionStart: 2, selectionEnd: 2 + headings[0].length });
   }
 
   function insertImages(files) {
     if (!files.length) return;
 
-    const images = editorRef.current.querySelectorAll("img[data-image-id]");
-    const existingIds = new Set(Array.from(images, (image) => image.dataset.imageId));
-    if (existingIds.size + files.length > MAX_IMAGES) {
+    if (rendered.imageIds.size + files.length > MAX_IMAGES) {
       setEditorError("이미지는 최대 5장까지 넣을 수 있습니다.");
       return;
     }
@@ -83,39 +102,33 @@ export function useNoticeEditor(initialHtml) {
       return;
     }
 
-    const markup = files.map((file) => {
+    const nextUploads = new Map(uploads);
+    const snippets = files.map((file) => {
       const id = createImageId();
-      const url = URL.createObjectURL(file);
-      imagesRef.current.set(id, { file, url });
-      const image = document.createElement("img");
-      image.src = url;
-      image.alt = file.name || "본문 이미지";
-      image.dataset.imageId = id;
-      return `<p>${image.outerHTML}</p>`;
-    }).join("");
-    command("insertHTML", markup + "<p><br></p>");
+      const upload = { file, url: URL.createObjectURL(file) };
+      uploadUrlsRef.current.add(upload.url);
+      nextUploads.set(id, upload);
+      return imageMarkdown(id, file.name || "본문 이미지");
+    });
+    setUploads(nextUploads);
+    replaceSelection(snippets.join("\n\n"), { block: true });
     setEditorError("");
   }
 
   function onPaste(event) {
+    const images = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
+    if (!images.length) return;
     event.preventDefault();
-    rememberSelection();
-    const files = Array.from(event.clipboardData.files);
-    if (files.length) insertImages(files);
-    else command("insertText", event.clipboardData.getData("text/plain"));
+    insertImages(images);
   }
 
   function readContent() {
-    const body = editorRef.current.cloneNode(true);
-    const files = new Map();
-    for (const image of body.querySelectorAll("img[data-image-id]")) {
-      image.removeAttribute("src");
-      const pending = imagesRef.current.get(image.dataset.imageId);
-      if (pending) files.set(image.dataset.imageId, pending.file);
-    }
-
-    return { bodyHtml: body.innerHTML, files, hasContent: Boolean(body.textContent.trim() || body.querySelector("img")) };
+    const { bodyHtml, files, hasContent } = rendered;
+    return { bodyHtml, files, hasContent };
   }
 
-  return { editorRef, editorError, rememberSelection, command, insertTable, removeTable, insertImages, onPaste, readContent };
+  return {
+    inputRef, source, setSource, previewHtml: rendered.previewHtml, editorError,
+    formatSelection, insertTable, insertImages, onPaste, readContent,
+  };
 }

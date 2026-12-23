@@ -13,6 +13,7 @@ import {
 } from "../constants";
 import { orderItemTree, filterCollapsedRows, parentIdsOf, sortStockItemsByItemOrder } from "../utils/itemTree";
 import { buildParentMap, buildStockSheet } from "../utils/stockSheet";
+import { exportStockSheetExcel } from "../utils/stockSheetExcel";
 import { useMovementForm } from "./useMovementForm";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -34,6 +35,7 @@ export function useInventoryStock() {
   const [actuals, setActuals] = useState({});
   const [countReason, setCountReason] = useState("");
   const [countSubmitting, setCountSubmitting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { toast, showToast } = useToast();
   const items = useItemOptions();
   const itemOptions = useMemo(() => orderItemTree(items), [items]);
@@ -159,6 +161,25 @@ export function useInventoryStock() {
     }
   };
 
+  // 화면에 보이는 재고 현황표를 그대로 엑셀로 내려받는다
+  const exportExcel = async () => {
+    if (!sheet || exporting) return;
+    setExporting(true);
+    try {
+      await exportStockSheetExcel({
+        sheet,
+        asOfDate,
+        ownerCompany,
+        movementsTruncated: data?.movementsTruncated ?? false,
+        excludeMovements,
+      });
+    } catch (exportError) {
+      showToast("error", exportError.message || "엑셀 파일을 만들지 못했습니다.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const changeCondition = (apply) => {
     apply();
     resetCount();
@@ -205,6 +226,8 @@ export function useInventoryStock() {
       asOfDate,
       ownerCompany,
       movementsTruncated: data?.movementsTruncated ?? false,
+      exporting,
+      onExport: exportExcel,
     },
     itemTable: {
       rows: filterCollapsedRows(stockItems, collapsedIds),

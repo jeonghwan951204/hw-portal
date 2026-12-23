@@ -9,7 +9,7 @@ export default function DocumentRecordsModal({ doc, attach, onClose, onSaved }) 
   const { data, error, reload } = m.records;
   const title = attach ? "계근 연결" : "계근 분리";
   return <Modal title={title} size="lg" onClose={onClose} closeDisabled={m.action.busy}
-    description={ownerCompanyLabelOf(doc.owner) + " · " + doc.vehicle + " · 운송일자 " + doc.date}
+    description={ownerCompanyLabelOf(doc.templateOwner || doc.owner) + " 양식 · " + doc.vehicle + " · 운송일자 " + doc.date}
     footer={<>
       <Button variant="secondary" disabled={m.action.busy} onClick={onClose}>닫기</Button>
       <Button disabled={!m.selected.length || m.action.busy} onClick={m.save}>
@@ -17,7 +17,7 @@ export default function DocumentRecordsModal({ doc, attach, onClose, onSaved }) 
       </Button>
     </>}>
     <p className="text-sm text-slate-600">{attach
-      ? "문서와 자사·차량번호가 같은 계근을 선택해 추가합니다."
+      ? ownerCompanyLabelOf(doc.templateOwner || doc.owner) + " 계근 중 차량번호가 같은 계근을 선택해 추가합니다. 문서 양식의 자사 기준입니다."
       : "분리할 계근을 선택하세요. 모두 분리해도 서명한 PDF는 미연결 목록에서 볼 수 있습니다."}</p>
     {attach && <div className="flex flex-wrap items-end gap-2 text-sm">
       <label>계량일자<input className={input} type="date" value={m.date} disabled={m.action.busy}

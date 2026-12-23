@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 import Button from "../../../components/Button";
+import NoticeMarkdownInput from "./NoticeMarkdownInput";
 
-const FORMATS = [
-  ["굵게", "bold"],
-  ["기울임", "italic"],
-  ["밑줄", "underline"],
-  ["제목", "formatBlock", "h2"],
-  ["본문", "formatBlock", "p"],
-  ["글머리 기호", "insertUnorderedList"],
-  ["번호 목록", "insertOrderedList"],
+const MARKDOWN_EXAMPLES = [
+  ["## 제목2", "제목 2"],
+  ["### 제목3", "제목 3"],
+  ["**굵게**", "굵은 글씨"],
+  ["*기울임*", "기울인 글씨"],
+  ["- 항목", "글머리 목록"],
+  ["1. 항목", "번호 목록"],
 ];
 
 export default function NoticeEditor({ editor, disabled }) {
@@ -21,14 +21,12 @@ export default function NoticeEditor({ editor, disabled }) {
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-blue-400">
       <div className="flex flex-wrap gap-1 border-b border-slate-200 bg-slate-50 p-2" role="group" aria-label="본문 서식">
-        {FORMATS.map(([label, command, value]) => (
-          <Button key={label} size="sm" variant="ghost" disabled={disabled} onMouseDown={(event) => event.preventDefault()}
-            onClick={() => editor.command(command, value)}>{label}</Button>
-        ))}
+        <Button size="sm" variant="ghost" disabled={disabled}
+          onClick={() => editor.formatSelection("**", "굵은 글씨")}>굵게</Button>
+        <Button size="sm" variant="ghost" disabled={disabled}
+          onClick={() => editor.formatSelection("*", "기울인 글씨")}>기울임</Button>
         <Button size="sm" variant="secondary" disabled={disabled} aria-expanded={tableOpen}
           onClick={() => setTableOpen((open) => !open)}>표 삽입</Button>
-        <Button size="sm" variant="ghost" disabled={disabled} onMouseDown={(event) => event.preventDefault()}
-          onClick={() => editor.removeTable()}>표 삭제</Button>
         <Button size="sm" variant="secondary" disabled={disabled} onClick={() => fileRef.current.click()}>이미지 삽입</Button>
         <input ref={fileRef} type="file" hidden multiple accept="image/jpeg,image/png,image/gif"
           onChange={(event) => {
@@ -55,14 +53,23 @@ export default function NoticeEditor({ editor, disabled }) {
           <Button size="sm" variant="ghost" onClick={() => setTableOpen(false)}>닫기</Button>
         </div>
       )}
-      <div ref={editor.editorRef} contentEditable={!disabled} role="textbox" aria-label="본문" aria-multiline="true"
-        className="notice-content notice-editor min-h-72 px-4 py-3 outline-none"
-        onBlur={editor.rememberSelection} onInput={editor.rememberSelection}
-        onPointerUp={editor.rememberSelection} onKeyUp={editor.rememberSelection}
-        onPaste={editor.onPaste} onDrop={(event) => event.preventDefault()} />
-      <div className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-        JPG, PNG, GIF · 장당 3MB · 최대 5장
-        {editor.editorError && <p role="alert" className="mt-1 text-red-700">{editor.editorError}</p>}
+      <NoticeMarkdownInput editor={editor} disabled={disabled} />
+      <div className="space-y-2 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+        <h3 className="font-semibold text-slate-800">Markdown 문법</h3>
+        <dl className="flex flex-wrap gap-x-5 gap-y-2">
+          {MARKDOWN_EXAMPLES.map(([syntax, label]) => (
+            <div key={syntax} className="flex items-center gap-2">
+              <dt><code className="rounded bg-white px-1.5 py-0.5 text-slate-800">{syntax}</code></dt>
+              <dd>{label}</dd>
+            </div>
+          ))}
+        </dl>
+        <details>
+          <summary className="w-fit cursor-pointer font-medium text-blue-700">표 문법 예시</summary>
+          <pre className="mt-1 w-fit max-w-full overflow-x-auto rounded bg-white px-2 py-1 text-slate-800"><code>{"| 품목 | 수량 |\n| --- | --- |\n| 구리 | 3 |"}</code></pre>
+        </details>
+        <p>이미지 JPG·PNG·GIF, 장당 3MB, 최대 5장</p>
+        {editor.editorError && <p role="alert" className="text-red-700">{editor.editorError}</p>}
       </div>
     </div>
   );

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { getDateRangeLimits, normalizeDateRangeChange } from "../../../utils/validate";
 import { useCompanySearch } from "../../contract/hooks/useCompanySearch";
+import { useToast } from "../../contract/hooks/useToast";
 import { useItemOptions } from "../../transaction/hooks/useItemOptions";
 import { fetchPeriodTrades } from "../api/inventoryApi";
 import { getLocalDateString, OWNER_COMPANY_OPTIONS } from "../constants";
 import { usePeriodTradeWeighings } from "./usePeriodTradeWeighings";
 import { filterCollapsedRows, orderItemTree, parentIdsOf, sortStockItemsByItemOrder } from "../utils/itemTree";
+import { exportPeriodTradeExcel } from "../utils/periodTradeExcel";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -65,6 +67,8 @@ export function useInventoryPeriodTrades() {
   const items = useItemOptions();
   const itemOptions = useMemo(() => orderItemTree(items), [items]);
   const weighings = usePeriodTradeWeighings();
+  const [exporting, setExporting] = useState(false);
+  const { toast, showToast } = useToast();
 
   const requestKey = JSON.stringify([filters, reloadKey]);
   const loading = result.key !== requestKey;
@@ -124,6 +128,37 @@ export function useInventoryPeriodTrades() {
     });
   };
 
+  const visibleRows = filterCollapsedRows(rows, collapsedIds);
+  // 엑셀은 통계를 조회한 조건과 화면에 보이는 행(접기·펼치기 상태)을 그대로 쓴다
+  const showStock = data?.companyId == null;
+
+  const exportExcel = async () => {
+    if (!data || exporting) return;
+    setExporting(true);
+    try {
+      const itemNameOf = new Map(items.map((item) => [String(item.id), item.name]));
+      await exportPeriodTradeExcel({
+        dateFrom: data.dateFrom,
+        dateTo: data.dateTo,
+        ownerCompany: filters.ownerCompany,
+        companyName: filters.companyName,
+        itemNames: filters.itemIds.map((id) => itemNameOf.get(String(id)) ?? String(id)),
+        rows: visibleRows,
+        parentIds,
+        ownExactIds,
+        collapsedIds,
+        totalPurchase: data.totalPurchase,
+        totalSale: data.totalSale,
+        totalStock: data.totalStock,
+        showStock,
+      });
+    } catch (exportError) {
+      showToast("error", exportError.message || "엑셀 파일을 만들지 못했습니다.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return {
     toolbar: {
       ...filters,
@@ -149,7 +184,7 @@ export function useInventoryPeriodTrades() {
       error,
       dateFrom: data?.dateFrom ?? filters.startDate,
       dateTo: data?.dateTo ?? filters.endDate,
-      rows: filterCollapsedRows(rows, collapsedIds),
+      rows: visibleRows,
       parentIds,
       ownExactIds,
       collapsedIds,
@@ -157,7 +192,7 @@ export function useInventoryPeriodTrades() {
       totalSale: data?.totalSale ?? null,
       totalStock: data?.totalStock ?? null,
       // 재고는 거래처별로 나뉘지 않으므로 거래처 조건으로 조회한 결과에서는 보여주지 않는다
-      showStock: data?.companyId == null,
+      showStock,
       onToggleCollapse: (itemId) =>
         setCollapsedIds((current) => {
           const next = new Set(current);
@@ -170,7 +205,10 @@ export function useInventoryPeriodTrades() {
       onCollapseAll: () => setCollapsedIds(new Set(parentIds)),
       onRetry: () => setReloadKey((current) => current + 1),
       onOpenWeighings: openWeighings,
+      exporting,
+      onExport: exportExcel,
     },
     weighingModal: weighings.modal,
+    toast,
   };
 }

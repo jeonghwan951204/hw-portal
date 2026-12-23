@@ -1,3 +1,4 @@
+import Button from "../../../components/Button";
 import { MappedName } from "../../transaction/components/Badges";
 import {
   addDays,
@@ -106,7 +107,7 @@ function AdjustmentRow({ section, columns, truncated }) {
 }
 
 // 엑셀 '재고 현황' 양식 — 품목 열 × (전일 재고 / 매입 / 매출 / 조정 / 금일 재고) 행
-export default function StockSheet({ sheet, asOfDate, ownerCompany, movementsTruncated }) {
+export default function StockSheet({ sheet, asOfDate, ownerCompany, movementsTruncated, exporting, onExport }) {
   if (!sheet) return null;
   const { columns } = sheet;
   const hasDifference = Object.keys(sheet.differences).length > 0;
@@ -118,8 +119,19 @@ export default function StockSheet({ sheet, asOfDate, ownerCompany, movementsTru
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-100 px-5 py-4 text-center">
+      <div className="relative border-b border-slate-100 px-5 py-4 text-center">
         <h2 className="text-lg font-bold tracking-wide text-slate-800">{formatKoreanDate(asOfDate)} 재고 현황</h2>
+        {columns.length > 0 && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="absolute right-5 top-1/2 -translate-y-1/2"
+            disabled={exporting}
+            onClick={onExport}
+          >
+            {exporting ? "엑셀 생성 중…" : "엑셀 생성"}
+          </Button>
+        )}
       </div>
       <div className="flex items-center justify-between px-5 pt-3 text-xs text-slate-500">
         <span className="font-semibold">자사: {ownerCompany ? ownerCompanyLabelOf(ownerCompany) : "전체"}</span>

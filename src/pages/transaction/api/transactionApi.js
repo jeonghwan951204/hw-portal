@@ -79,6 +79,15 @@ export const fetchTransactions = async ({
 export const fetchTransactionDetail = async (transactionId) =>
   asJson(await apiFetch(`${BASE}/${transactionId}`));
 
+export const fetchTransactionDocuments = async (transactionId, signal) =>
+  asJson(await apiFetch(`${BASE}/${transactionId}/documents`, { signal, cache: "no-store" }));
+
+export const attachTransactionDocument = (transactionId, category, fileId) =>
+  send(`${BASE}/${transactionId}/documents`, "POST", { category, fileId });
+
+export const fetchTransactionDocumentUrls = async (transactionId, fileId) =>
+  asJson(await apiFetch(`${BASE}/${transactionId}/documents/${fileId}/urls`, { cache: "no-store" }));
+
 // 거래 등록용 미배정 계근 (GET /api/weighing-transactions/unassigned-weighing-records, page 1-기반)
 // 이미 거래에 배정됐거나 원본이 삭제된 계근은 서버에서 제외된다. counterpartyName 은 원본 거래처명 부분검색.
 export const fetchUnassignedWeighingRecords = async ({
