@@ -1,24 +1,18 @@
 import Button from "../../../components/Button";
 import Modal from "../../../components/Modal";
 import Pagination from "../../../components/Pagination";
-import { formatAveragePrice, formatDate, formatKg, ownerCompanyLabelOf } from "../constants";
+import {
+  formatAveragePrice,
+  formatDate,
+  formatKg,
+  ownerCompanyLabelOf,
+  periodDirectionLabelOf,
+  periodWeighingConditionText,
+} from "../constants";
 import { formatNumber } from "../../weighing/constants";
-
-const DIRECTION_LABELS = { PURCHASE: "매입 (입고)", SALE: "매출 (출고)" };
 
 // 10:32:05 → 10:32
 const formatTime = (value) => (value ? value.slice(0, 5) : "");
-
-// 조회 조건 요약 — 기간 · 자사 · 거래처
-function ConditionSummary({ target }) {
-  const { conditions, companyName } = target;
-  const parts = [
-    `${formatDate(conditions.dateFrom)} ~ ${formatDate(conditions.dateTo)}`,
-    conditions.ownerCompany ? ownerCompanyLabelOf(conditions.ownerCompany) : "자사 전체",
-    conditions.companyId ? companyName || `거래처 #${conditions.companyId}` : "거래처 전체",
-  ];
-  return parts.join(" · ");
-}
 
 // 클릭한 칸의 통계 — 목록 합계와 같은 값
 function StatSummary({ stat }) {
@@ -118,6 +112,9 @@ export default function PeriodTradeWeighingModal({
   pagination,
   onRetry,
   onClose,
+  exporting,
+  exportError,
+  onExport,
 }) {
   if (!open || !target) return null;
 
@@ -147,14 +144,22 @@ export default function PeriodTradeWeighingModal({
 
   return (
     <Modal
-      title={`${target.label} · ${DIRECTION_LABELS[target.tradeDirection] ?? target.tradeDirection} 계근 목록`}
-      description={<ConditionSummary target={target} />}
+      title={`${target.label} · ${periodDirectionLabelOf(target.tradeDirection)} 계근 목록`}
+      description={periodWeighingConditionText(target)}
       size="xl"
       onClose={onClose}
       footer={
-        <Button variant="outline" onClick={onClose}>
-          닫기
-        </Button>
+        <>
+          {exportError && <p className="mr-auto text-xs font-medium text-red-600">{exportError}</p>}
+          {!loading && !error && rows.length > 0 && (
+            <Button variant="secondary" disabled={exporting} onClick={onExport}>
+              {exporting ? "엑셀 생성 중…" : "엑셀 생성"}
+            </Button>
+          )}
+          <Button variant="outline" onClick={onClose}>
+            닫기
+          </Button>
+        </>
       }
     >
       <StatSummary stat={target.stat} />

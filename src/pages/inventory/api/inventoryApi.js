@@ -96,6 +96,26 @@ export const fetchPeriodTradeWeighings = async ({
   return asJson(await apiFetch(`/api/inventory/stock/period-trades/weighings?${params}`));
 };
 
+// 엑셀 내보내기용 — 기간 통계 칸의 계근 전체를 서버 최대 페이지 크기(100)로 나눠 받는다.
+// 너무 많으면 브라우저에서 파일을 만들기 어려우므로 maxCount 를 넘으면 조건을 좁히도록 오류를 던진다.
+const PERIOD_WEIGHING_ALL_PAGE_SIZE = 100;
+export const fetchAllPeriodTradeWeighings = async (conditions, { maxCount = 10000 } = {}) => {
+  const first = await fetchPeriodTradeWeighings({ ...conditions, page: 1, size: PERIOD_WEIGHING_ALL_PAGE_SIZE });
+  const totalElements = first.totalElements ?? (first.content ?? []).length;
+  if (totalElements > maxCount) {
+    throw new Error(
+      `계근 ${totalElements.toLocaleString("ko-KR")}건은 한 번에 내려받을 수 없습니다. ${maxCount.toLocaleString("ko-KR")}건 이하가 되도록 기간이나 조건을 좁혀 주세요.`
+    );
+  }
+  const rows = new Map((first.content ?? []).map((row) => [row.weighingRecordId, row]));
+  for (let page = 2; page <= (first.totalPages ?? 1); page += 1) {
+    const response = await fetchPeriodTradeWeighings({ ...conditions, page, size: PERIOD_WEIGHING_ALL_PAGE_SIZE });
+    // 받는 사이 새 계근이 동기화되면 페이지 경계가 밀려 같은 건이 다시 올 수 있다
+    (response.content ?? []).forEach((row) => rows.set(row.weighingRecordId, row));
+  }
+  return [...rows.values()];
+};
+
 // 보정 내역 (GET /api/inventory/movements) → 공통 페이지 형식
 // excludeCanceled=true 면 취소된 내역과 그 취소 내역을 모두 제외한다(서버 기본 false)
 export const fetchMovements = async ({

@@ -70,3 +70,15 @@ export const parseQuantity = (value) => {
   const number = Number(text);
   return Number.isFinite(number) ? number : null;
 };
+
+// 기간 통계 계근 목록(모달·엑셀) — 입출고 이름과 조회 조건 요약(기간 · 자사 · 거래처)
+export const PERIOD_DIRECTION_LABELS = { PURCHASE: "매입 (입고)", SALE: "매출 (출고)" };
+
+export const periodDirectionLabelOf = (value) => PERIOD_DIRECTION_LABELS[value] ?? value;
+
+export const periodWeighingConditionText = ({ conditions, companyName }) =>
+  [
+    `${formatDate(conditions.dateFrom)} ~ ${formatDate(conditions.dateTo)}`,
+    conditions.ownerCompany ? ownerCompanyLabelOf(conditions.ownerCompany) : "자사 전체",
+    conditions.companyId ? companyName || `거래처 #${conditions.companyId}` : "거래처 전체",
+  ].join(" · ");
