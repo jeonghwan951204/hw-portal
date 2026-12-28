@@ -83,6 +83,24 @@ export const fetchWeighings = async ({
   };
 };
 
+// 엑셀 내보내기용 — 조회 조건에 맞는 계근 전체를 서버 최대 페이지 크기(200)로 나눠 받는다.
+// 너무 많으면 브라우저에서 파일을 만들기 어려우므로 maxCount 를 넘으면 조건을 좁히도록 오류를 던진다.
+const ALL_PAGE_SIZE = 200;
+export const fetchAllWeighings = async (conditions, { maxCount = 10000 } = {}) => {
+  const first = await fetchWeighings({ ...conditions, page: 1, size: ALL_PAGE_SIZE });
+  const totalElements = first.totalElements ?? first.content.length;
+  if (totalElements > maxCount) {
+    throw new Error(`계근 ${totalElements.toLocaleString("ko-KR")}건은 한 번에 내려받을 수 없습니다. ${maxCount.toLocaleString("ko-KR")}건 이하가 되도록 기간이나 조건을 좁혀 주세요.`);
+  }
+  const records = new Map(first.content.map((record) => [record.id, record]));
+  for (let page = 2; page <= (first.totalPages ?? 1); page += 1) {
+    const response = await fetchWeighings({ ...conditions, page, size: ALL_PAGE_SIZE });
+    // 받는 사이 새 계근이 동기화되면 페이지 경계가 밀려 같은 건이 다시 올 수 있다
+    response.content.forEach((record) => records.set(record.id, record));
+  }
+  return [...records.values()];
+};
+
 // 계근표 PDF는 서버가 요청할 때마다 새로 만든다. 성공하면 PDF Blob, 실패하면 ErrorResponse 메시지로 오류를 던진다.
 export const fetchWeighingSlip = async (weighingRecordId) => {
   const response = await apiFetch(`/api/weighing-records/${weighingRecordId}/slip`);

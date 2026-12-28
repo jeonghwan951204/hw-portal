@@ -4,6 +4,7 @@ import Button from "../../components/Button";
 import PageContainer from "../../components/PageContainer";
 import PageHeader from "../../components/PageHeader";
 import Pagination from "../../components/Pagination";
+import Toast from "../contract/components/Toast";
 import WeighingList from "./components/WeighingList";
 import WeighingSyncRequestModal from "./components/WeighingSyncRequestModal";
 import WeighingToolbar from "./components/WeighingToolbar";
@@ -12,7 +13,7 @@ import { useWeighingList } from "./hooks/useWeighingList";
 export default function WeighingPage() {
   const [transport, setTransport] = useState(false);
   const [syncRequestOpen, setSyncRequestOpen] = useState(false);
-  const { toolbar, list, pagination } = useWeighingList();
+  const { toolbar, list, pagination, toast } = useWeighingList();
 
   const closeSyncRequest = () => {
     setSyncRequestOpen(false);
@@ -34,6 +35,7 @@ export default function WeighingPage() {
       </div>
       {transport && <DispatchModal onClose={() => setTransport(false)} />}
       {syncRequestOpen && <WeighingSyncRequestModal onClose={closeSyncRequest} />}
+      <Toast toast={toast} />
     </PageContainer>
   );
 }
