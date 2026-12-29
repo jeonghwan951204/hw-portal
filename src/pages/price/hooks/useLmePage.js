@@ -40,6 +40,7 @@ export const useLmePage = () => {
   const [calculatedAvgKrw, setCalculatedAvgKrw] = useState("");
 
   const [rateModalOpen, setRateModalOpen] = useState(false);
+  const [holidayModalOpen, setHolidayModalOpen] = useState(false);
 
   const fetchHistory = useCallback(
     async (page = 1, start = tableStartDate, end = tableEndDate) => {
@@ -183,6 +184,10 @@ export const useLmePage = () => {
     rateModal: {
       rateModalOpen,
       setRateModalOpen,
+    },
+    holidayModal: {
+      holidayModalOpen,
+      setHolidayModalOpen,
     },
   };
 };

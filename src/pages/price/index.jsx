@@ -4,15 +4,19 @@ import Toast from "../contract/components/Toast";
 import AverageCalculator from "./components/AverageCalculator";
 import LmeHistorySection from "./components/LmeHistorySection.jsx";
 import ExchangeModal from "./components/ExchangeModal.jsx";
+import LmeHolidayModal from "./components/LmeHolidayModal.jsx";
 import { useLmePage } from "./hooks/useLmePage";
 
 export default function LmePage() {
-  const { toast, average, history, rateModal } = useLmePage();
+  const { toast, average, history, rateModal, holidayModal } = useLmePage();
 
   return (
     <>
       {rateModal.rateModalOpen && (
         <ExchangeModal onClose={() => rateModal.setRateModalOpen(false)} />
+      )}
+      {holidayModal.holidayModalOpen && (
+        <LmeHolidayModal onClose={() => holidayModal.setHolidayModalOpen(false)} />
       )}
 
       <PageContainer>
@@ -21,6 +25,7 @@ export default function LmePage() {
         <LmeHistorySection
           {...history}
           onOpenRateModal={() => rateModal.setRateModalOpen(true)}
+          onOpenHolidayModal={() => holidayModal.setHolidayModalOpen(true)}
         />
       </PageContainer>
 

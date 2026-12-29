@@ -1,5 +1,12 @@
 import { apiFetch } from "../../../utils/api";
 
+export const fetchLmeHolidays = async (signal) => {
+  const res = await apiFetch("/api/lme/holidays", { signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+  return res.json();
+};
+
 export const fetchLmePriceHistory = async ({ page, size, startDate, endDate }) => {
   const params = new URLSearchParams({
     page: String(page),
