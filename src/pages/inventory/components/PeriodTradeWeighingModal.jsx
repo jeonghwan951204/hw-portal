@@ -37,7 +37,7 @@ function StatSummary({ stat }) {
 }
 
 function WeighingTable({ rows, tradeDirection }) {
-  const priceQuantityLabel = tradeDirection === "PURCHASE" ? "인수량(kg)" : "단가 수량(kg)";
+  const priceQuantityLabel = tradeDirection === "PURCHASE" ? "인수량(kg)" : "실제출고량(kg)";
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200">
       <table className="w-full min-w-[56rem] text-[13px]">

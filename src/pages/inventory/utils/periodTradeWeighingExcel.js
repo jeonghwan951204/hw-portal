@@ -25,7 +25,7 @@ const columnsOf = (tradeDirection) => [
   { header: "차량번호", width: 13, value: (row) => row.vehicleNumber },
   { header: "실중량(kg)", width: 13, number: (row) => row.netWeightKg, fmt: quantityNumFmt },
   {
-    header: tradeDirection === "PURCHASE" ? "인수량(kg)" : "단가 수량(kg)",
+    header: tradeDirection === "PURCHASE" ? "인수량(kg)" : "실제출고량(kg)",
     width: 14,
     number: (row) => row.priceQuantityKg,
     fmt: quantityNumFmt,
