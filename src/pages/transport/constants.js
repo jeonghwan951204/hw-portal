@@ -9,7 +9,8 @@ export const company = { HOJAE: "㈜호재메탈", WOONAM: "㈜우남비철유�
 const tabletNames = { 1: "호재사무실", 2: "우남사무실" };
 export const tabletName = id => tabletNames[id] ?? (id == null ? "태블릿" : `태블릿 ${id}`);
 export const fmtTime = value => value?.replace("T", " ").slice(0, 16) || "—";
-export const status = t => !t.registered ? "미등록" : !t.online ? "오프라인" : t.busy ? "사용 중" : t.ready ? "대기" : "초기화 중";
+export const status = t => !t.registered ? "미등록" : t.busy ? "사용 중"
+  : t.ready ? (t.online ? "대기" : "대기 · 푸시 가능") : t.online ? "초기화 중" : "오프라인";
 export const reviewResult = { CONFIRMED: "기사 확인", STAFF: "기사 미확인", SKIPPED: "확인 생략" };
 export const documentStatus = doc => {
   if (doc.result === "CONSENT_PENDING") return consentPendingLabel;

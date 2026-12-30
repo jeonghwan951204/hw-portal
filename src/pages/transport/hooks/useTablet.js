@@ -55,7 +55,7 @@ export function useTablet(onArrival) {
         const next = response.session || null;
         const previous = current.current;
         if (wasConnected && !previous && next?.phase === "SIGN" && next.hold === "ACTIVE" && !next.protected) {
-          onArrival(next.id);
+          onArrival(next.id, response.pushRegistered);
         }
         const changed = previous?.id !== next?.id || previous?.revision !== next?.revision;
         if (changed || previous?.phase !== next?.phase) {
@@ -142,6 +142,7 @@ export function useTablet(onArrival) {
     }
   });
   return { auth, status, ink, touch, blocked, offline, saving, switchNotice, dismiss: () => setSwitchNotice(false),
+    refresh: () => poll.current?.(),
     savedJob, pair, busy: action.busy, error: action.error || warning, send,
     submit: job => send(job, "submit", {submissionId: submission.current, strokes: ink.current}),
   };

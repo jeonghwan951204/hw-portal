@@ -58,11 +58,11 @@ export function useTabletArrival() {
     }
   };
 
-  const notify = useCallback(id => {
+  const notify = useCallback((id, pushRegistered) => {
     setArrivalId(id);
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setArrivalId(null), 4000);
-    void show();
+    if (!pushRegistered) void show();
     if (audio.current?.state === "running") {
       try {
         playBeep(audio.current);

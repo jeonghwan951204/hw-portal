@@ -112,7 +112,8 @@ export function useDispatch() {
     }
     clear();
     const templates = templateOwners.map(code => company[code]).join(" / ");
-    setNotice(response.unchanged ? "내용이 같아 필기를 유지했습니다." : `${first.vehicle} · ${templates} · ${tabletName(tablet.id)} 전송 완료`);
+    const result = tablet.online ? "전송 완료" : "전송 접수 · 태블릿 확인 대기";
+    setNotice(response.unchanged ? "내용이 같아 필기를 유지했습니다." : `${first.vehicle} · ${templates} · ${tabletName(tablet.id)} ${result}`);
     board.reload();
   });
   const apply = (job, cmd, target) => action.run(async () => {

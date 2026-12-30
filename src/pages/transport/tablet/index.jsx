@@ -25,11 +25,11 @@ export default function Tablet() {
   }, []);
   const arrival = useTabletArrival();
   const m = useTablet(arrival.notify);
-  useTabletScreen(Boolean(m.auth));
   const { notifications } = arrival;
   const [code, setCode] = useState("");
   const [completed, setCompleted] = useState(false);
   const job = m.status?.session;
+  useTabletScreen(Boolean(m.auth && job && !m.blocked));
   const previous = useRef(null);
   // 업무가 끝나 화면이 비면 저장한 업무일 때만 2.2초 동안 저장 완료를 보여준다.
   useEffect(() => {
@@ -61,8 +61,10 @@ export default function Tablet() {
     <header className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
       <span>운송확인증 / {tabletName(m.status?.tabletId)}</span>
       <div className="flex items-center gap-2">
-        {notifications.supported && notifications.permission !== "granted" && (
-          <Button size="sm" variant="outline" onClick={notifications.enable}>
+        {notifications.supported && (notifications.permission !== "granted" ||
+          (m.status?.pushPublicKey && !m.status.pushRegistered)) && (
+          <Button size="sm" variant="outline"
+            onClick={() => notifications.enable(m.auth, m.status?.pushPublicKey, m.refresh)}>
             {notifications.permission === "denied" ? "수신 알림 차단됨" : "수신 알림 허용"}
           </Button>
         )}

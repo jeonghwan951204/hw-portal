@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { device } from "../api/transport";
 
 const tabletPath = "/tablet";
 const notificationTag = "transport-tablet-arrival";
@@ -37,14 +38,30 @@ export function useTabletNotifications() {
     };
   }, [supported]);
 
-  const enable = async () => {
+  const enable = async (auth, publicKey, refresh) => {
     setError("");
     try {
       const result = Notification.permission === "default"
         ? await Notification.requestPermission()
         : Notification.permission;
       setPermission(result);
-      if (result === "granted") await notificationWorker();
+      if (result === "granted") {
+        const registration = await notificationWorker();
+        if (!publicKey) return;
+        if (!registration.pushManager) throw new Error("웹 푸시 미지원");
+        const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+        let subscription = await registration.pushManager.getSubscription();
+        if (subscription) {
+          const current = new Uint8Array(subscription.options.applicationServerKey);
+          if (current.length !== key.length || !key.every((value, i) => value === current[i])) {
+            await subscription.unsubscribe();
+            subscription = null;
+          }
+        }
+        subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        await device(auth, "push-subscription", "PUT", { endpoint: subscription.endpoint });
+        refresh();
+      }
       else if (result === "denied") setError("브라우저 사이트 설정에서 알림을 허용해 주세요.");
     } catch {
       setError("수신 알림을 켜지 못했습니다.");
