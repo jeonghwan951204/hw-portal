@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchWeighings } from "../../weighing/api/weighingApi";
 import { office } from "../api/transport";
-import { company, normalize, today } from "../constants";
+import { company, normalize, tabletName, today } from "../constants";
 import { useAction, useTransport } from "./useTransport";
 import { useConfirm } from "../../../hooks/useConfirm";
 
@@ -112,7 +112,7 @@ export function useDispatch() {
     }
     clear();
     const templates = templateOwners.map(code => company[code]).join(" / ");
-    setNotice(response.unchanged ? "내용이 같아 필기를 유지했습니다." : first.vehicle + " · " + templates + " · 태블릿 " + tablet.id + " 전송 완료");
+    setNotice(response.unchanged ? "내용이 같아 필기를 유지했습니다." : `${first.vehicle} · ${templates} · ${tabletName(tablet.id)} 전송 완료`);
     board.reload();
   });
   const apply = (job, cmd, target) => action.run(async () => {
@@ -122,7 +122,7 @@ export function useDispatch() {
       finish: job.consentPending
         ? "동의 여부를 기록하지 않고 업무를 종료합니다. 저장한 운송확인증은 유지됩니다."
         : "계근 확인을 종료합니다. 저장한 운송확인증은 유지됩니다.",
-      resume: "기사와 태블릿을 확인하세요. 태블릿 " + target + "에서 이어서 진행합니다.",
+      resume: `기사와 태블릿을 확인하세요. ${tabletName(target)}에서 이어서 진행합니다.`,
       unlock: "현재 기사가 맞는지 확인 후 화면을 열어 주세요.",
     }[cmd];
     if (message && !await confirm({title: job.vehicle + " · 운송 업무", message, danger: ["cancel", "delete"].includes(cmd), confirmLabel: "확인"})) return;

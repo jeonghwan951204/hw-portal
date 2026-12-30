@@ -6,7 +6,7 @@ import ConfirmModal from "../../components/ConfirmModal";
 import { useConfirm } from "../../hooks/useConfirm";
 import { admin } from "./api/transport";
 import { useAction, useTransport } from "./hooks/useTransport";
-import { card, input, status } from "./constants";
+import { card, input, status, tabletName } from "./constants";
 
 function DeviceSettings({ tablet, reload }) {
   const [minutes, setMinutes] = useState(tablet.minutes);
@@ -23,7 +23,7 @@ function DeviceSettings({ tablet, reload }) {
     reload();
   });
   return <section className={card + " space-y-4"}>
-    <h2 className="flex items-center justify-between font-bold">태블릿 {tablet.id} <span className="text-sm text-blue-700">{status(tablet)}</span></h2>
+    <h2 className="flex items-center justify-between font-bold">{tabletName(tablet.id)} <span className="text-sm text-blue-700">{status(tablet)}</span></h2>
     <label className="block text-sm">화면 보호 (분)<input className={input} type="number" min={1} max={120} value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
     <div className="flex flex-wrap gap-2">
       <Button disabled={busy} onClick={() => save("settings")}>설정 저장</Button>

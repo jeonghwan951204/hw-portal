@@ -4,7 +4,7 @@ import ConfirmModal from "../../../components/ConfirmModal";
 import Modal from "../../../components/Modal";
 import { formatWeight, ownerCompanyLabelOf as owner } from "../../weighing/constants";
 import { useDispatch } from "../hooks/useDispatch";
-import { company, fmtTime, input, phaseLabel, status } from "../constants";
+import { company, fmtTime, input, phaseLabel, status, tabletName } from "../constants";
 import Documents from "./Documents";
 import DriverSelect from "./DriverSelect";
 
@@ -19,14 +19,14 @@ function Workflow({ model: m }) {
         const sending = m.edit?.id && job?.id === m.edit.id;
         return <div key={t.id} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <div className="flex items-center justify-between">
-            <strong>태블릿 {t.id}</strong>
+            <strong>{tabletName(t.id)}</strong>
             <span className={t.ready ? "font-semibold text-emerald-700" : "text-slate-500"}>{status(t)}</span>
           </div>
           {job && <p>{owner(job.owner)} 계근 · {job.vehicle} · {phaseLabel(job)} {job.protected && "· 화면 보호"} {job.hold === "REQUESTED" && "· 보류 저장 대기"}
             <span className="block text-xs text-slate-500">최근 조작 {fmtTime(t.lastInput)}</span></p>}
           <div className="flex flex-wrap gap-1.5">
             {(!t.busy || sending) && <Button disabled={!m.first || !canSend || !m.drivers.data} onClick={() => m.send(t)}>
-              {sending ? "수정·재전송" : "태블릿 " + t.id + "로 전송"}</Button>}
+              {sending ? "수정·재전송" : tabletName(t.id) + "로 전송"}</Button>}
             {job && <>
               {job.hold === "ACTIVE" && <>
                 {!sending && job.phase !== "REVIEW" && <Button size="sm" variant="outline" onClick={() => m.revise(job)}>수정</Button>}
@@ -45,7 +45,7 @@ function Workflow({ model: m }) {
       {held.map(s => <div key={s.id} className="flex flex-wrap items-center gap-2">
         <p className="mr-auto">{s.vehicle} · {owner(s.owner)} 계근 · {phaseLabel(s)} · {fmtTime(s.updatedAt)}</p>
         {tablets.map(t => <Button key={t.id} disabled={!t.ready} size="sm" variant="outline"
-          onClick={() => m.apply(s, "resume", t.id)}>태블릿 {t.id} 재개</Button>)}
+          onClick={() => m.apply(s, "resume", t.id)}>{tabletName(t.id)} 재개</Button>)}
         <Button variant="dangerOutline" size="sm" onClick={() => m.apply(s, "delete")}>보류 삭제</Button>
       </div>)}
     </section>}
@@ -77,7 +77,7 @@ function Selection({ model: m }) {
       <Button variant="secondary" onClick={m.clear}>{m.edit ? "수정 취소" : "선택 초기화"}</Button>
     </div>
     {m.edit && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
-      태블릿 {m.edit.tabletId} · {m.edit.vehicle} 수정 중입니다. 원본에서 바뀐 계근은 재전송할 때 반영됩니다.
+      {tabletName(m.edit.tabletId)} · {m.edit.vehicle} 수정 중입니다. 원본에서 바뀐 계근은 재전송할 때 반영됩니다.
       {m.edit.previousPlace && <span className="block">기존 {m.linkedPlace === "origin" ? "상차지" : "하차지"} ‘{m.edit.previousPlace}’은 재전송 시 선택한 양식의 상호로 바뀝니다.</span>}
       {!m.canChangeRows && <span className="block">첫 장을 저장했습니다. 두 번째 양식의 작성 내용을 수정할 수 있습니다.</span>}
     </p>}

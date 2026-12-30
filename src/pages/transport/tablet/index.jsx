@@ -3,7 +3,7 @@ import Button from "../../../components/Button";
 import { useTablet } from "../hooks/useTablet";
 import { useTabletArrival } from "../hooks/useTabletArrival";
 import { useTabletScreen } from "../hooks/useTabletScreen";
-import { input } from "../constants";
+import { input, tabletName } from "../constants";
 import Signing from "./Signing";
 import Review from "./Review";
 import DriverConsent from "./DriverConsent";
@@ -59,7 +59,7 @@ export default function Tablet() {
   return <main onPointerDown={m.touch} onPointerMove={e => { if (e.buttons) m.touch(); }}
     className="flex h-dvh select-none flex-col gap-3 overflow-hidden overscroll-none bg-slate-50 p-4 text-slate-900">
     <header className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
-      <span>운송확인증 / 태블릿 {m.status?.tabletId}</span>
+      <span>운송확인증 / {tabletName(m.status?.tabletId)}</span>
       <div className="flex items-center gap-2">
         {notifications.supported && notifications.permission !== "granted" && (
           <Button size="sm" variant="outline" onClick={notifications.enable}>
