@@ -8,7 +8,7 @@ const uuid = () => crypto.randomUUID?.() || "10000000-1000-4000-8000-10000000000
 const client = uuid();
 const stamp = session => session.id + "/" + session.version;
 
-export function useTablet() {
+export function useTablet(onArrival) {
   const [token, setToken] = useState(() => localStorage.getItem(storageKey));
   const [status, setStatus] = useState(null);
   const [offline, setOffline] = useState(false);
@@ -41,7 +41,8 @@ export function useTablet() {
       polling = true;
       try {
         const now = lastInput.current;
-        const params = new URLSearchParams({connect: !connected, empty: !current.current, touched: now > reported});
+        const wasConnected = connected;
+        const params = new URLSearchParams({connect: !wasConnected, empty: !current.current, touched: now > reported});
         const response = await device(auth, "heartbeat?" + params, "POST", null, signal);
         if (stopped) return;
         if (submitting.current) { again = true; return; }
@@ -53,6 +54,9 @@ export function useTablet() {
         reported = now;
         const next = response.session || null;
         const previous = current.current;
+        if (wasConnected && !previous && next?.phase === "SIGN" && next.hold === "ACTIVE" && !next.protected) {
+          onArrival(next.id);
+        }
         const changed = previous?.id !== next?.id || previous?.revision !== next?.revision;
         if (changed || previous?.phase !== next?.phase) {
           ink.current = null;
@@ -102,6 +106,7 @@ export function useTablet() {
     poll.current = refresh;
     const onVisible = () => { if (!document.hidden) refresh(); };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
     timer = setTimeout(refresh, 0);
     return () => {
       stopped = true;
@@ -109,8 +114,9 @@ export function useTablet() {
       clearTimeout(timer);
       stopSocket?.();
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
     };
-  }, [auth, setError]);
+  }, [auth, setError, onArrival]);
 
   const pair = code => action.run(async () => {
     const result = await device(null, "pair", "POST", {code: code.trim()});

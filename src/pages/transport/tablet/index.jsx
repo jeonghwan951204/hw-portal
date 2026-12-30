@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Button from "../../../components/Button";
 import { useTablet } from "../hooks/useTablet";
+import { useTabletArrival } from "../hooks/useTabletArrival";
+import { useTabletScreen } from "../hooks/useTabletScreen";
 import { input } from "../constants";
 import Signing from "./Signing";
 import Review from "./Review";
@@ -21,7 +23,10 @@ export default function Tablet() {
       roots.forEach((el, i) => { el.style.overscrollBehavior = previous[i]; });
     };
   }, []);
-  const m = useTablet();
+  const arrival = useTabletArrival();
+  const m = useTablet(arrival.notify);
+  useTabletScreen(Boolean(m.auth));
+  const { notifications } = arrival;
   const [code, setCode] = useState("");
   const [completed, setCompleted] = useState(false);
   const job = m.status?.session;
@@ -53,10 +58,24 @@ export default function Tablet() {
   </main>;
   return <main onPointerDown={m.touch} onPointerMove={e => { if (e.buttons) m.touch(); }}
     className="flex h-dvh select-none flex-col gap-3 overflow-hidden overscroll-none bg-slate-50 p-4 text-slate-900">
-    <header className="flex justify-between text-sm font-bold">
+    <header className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
       <span>운송확인증 / 태블릿 {m.status?.tabletId}</span>
-      <span className={m.offline ? "text-amber-700" : "text-emerald-700"}>{m.offline ? "재연결 중" : m.status ? "연결됨" : "연결 중"}</span>
+      <div className="flex items-center gap-2">
+        {notifications.supported && notifications.permission !== "granted" && (
+          <Button size="sm" variant="outline" onClick={notifications.enable}>
+            {notifications.permission === "denied" ? "수신 알림 차단됨" : "수신 알림 허용"}
+          </Button>
+        )}
+        {arrival.supported && <Button size="sm" variant="outline" onClick={arrival.toggleSound}>
+          알림 소리 {arrival.soundOn ? "끄기" : "켜기"}
+        </Button>}
+        <span role="status" className={m.offline ? "text-amber-700" : "text-emerald-700"}>
+          {m.offline ? "재연결 중" : job && arrival.arrivalId === job.id ? "새 운송확인증 도착" : m.status ? "연결됨" : "연결 중"}
+        </span>
+      </div>
     </header>
+    {notifications.error && <p role="status" className="text-right text-xs text-slate-600">{notifications.error}</p>}
+    {arrival.soundError && <p role="status" className="text-right text-xs text-slate-600">{arrival.soundError}</p>}
     {m.error && (!job?.consentPending || m.blocked) && <p role="alert" className="text-center font-semibold text-red-700">{m.error}</p>}
     <div className="min-h-0 flex-1">
       {!job ? <div className="grid h-full place-content-center gap-3 text-center">
