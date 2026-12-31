@@ -29,7 +29,8 @@ export default function Tablet() {
   const [code, setCode] = useState("");
   const [completed, setCompleted] = useState(false);
   const job = m.status?.session;
-  useTabletScreen(Boolean(m.auth && job && !m.blocked));
+  const pushReady = m.status?.pushRegistered && notifications.permission === "granted";
+  useTabletScreen(Boolean(m.auth && (job ? !m.blocked : !pushReady)));
   const previous = useRef(null);
   // 업무가 끝나 화면이 비면 저장한 업무일 때만 2.2초 동안 저장 완료를 보여준다.
   useEffect(() => {
